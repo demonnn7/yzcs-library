@@ -472,9 +472,9 @@ body[data-p="omni"] .ecard::after{background:linear-gradient(180deg,var(--a),#A2
 <!-- ================= 封面 ================= -->
 <div class="wrap">
   <section class="hero">
-    <div class="eyebrow"><span class="bar"></span><span>双人时间线档案 · 仅供私人记录</span></div>
-    <h1 class="cp"><span class="na" id="nameA">蒋龙</span><span class="nx">×</span><span class="nb" id="nameB">张弛</span></h1>
-    <p class="hero-sub" id="cpSub">把每一次同框、每一句回应、每一个值得记住的瞬间，按时间收进同一份档案。</p>
+    <div class="eyebrow"><span class="bar"></span><span>宇子丞说时间线档案</span></div>
+    <h1 class="cp"><span class="na" id="nameA">王安宇</span><span class="nx">×</span><span class="nb" id="nameB">范丞丞</span></h1>
+    <p class="hero-sub" id="cpSub">生死契阔，宇子丞说。</p>
 
     <div class="stat-row">
       <div class="stat"><span class="stat-n" id="stTotal">0</span><span class="stat-l">事件总数</span></div>
@@ -484,9 +484,9 @@ body[data-p="omni"] .ecard::after{background:linear-gradient(180deg,var(--a),#A2
     </div>
 
     <div class="ptabs" role="tablist" aria-label="视角切换">
-      <button class="ptab on" data-p="omni" role="tab"><span class="k">全知视角</span><span class="d">双人完整档案</span></button>
-      <button class="ptab" data-p="a" role="tab"><span class="k" id="tabA">蒋龙视角</span><span class="d">只看与 TA 相关</span></button>
-      <button class="ptab" data-p="b" role="tab"><span class="k" id="tabB">张弛视角</span><span class="d">只看与 TA 相关</span></button>
+      <button class="ptab on" data-p="omni" role="tab"><span class="k">总时间线</span><span class="d">双人完整档案</span></button>
+      <button class="ptab" data-p="a" role="tab"><span class="k" id="tabA">王安宇视角</span><span class="d">只看与他相关</span></button>
+      <button class="ptab" data-p="b" role="tab"><span class="k" id="tabB">范丞丞视角</span><span class="d">只看与他相关</span></button>
     </div>
   </section>
 
@@ -653,8 +653,8 @@ body[data-p="omni"] .ecard::after{background:linear-gradient(180deg,var(--a),#A2
    ★★★ 部署时只需要改这一段 ★★★
    ========================================================= */
 var SITE_CONFIG = {
-  supabaseUrl: '',        // 例：https://abcdefghijk.supabase.co
-  supabaseKey: '',        // 例：sb_publishable_xxxx  或  anon key
+  supabaseUrl: 'https://vwpegvacbvrdfkcldyuh.supabase.co',        // 例：https://abcdefghijk.supabase.co
+  supabaseKey: 'sb_publishable_0UyEOd81rjua16WpqPNmZg_lem9KImh',        // 例：sb_publishable_xxxx  或  anon key
   uploadEndpoint: '/api/upload'   // R2 上传接口，不用改
 };
 
@@ -737,8 +737,8 @@ var S = {
   cfg: {
     mode:'local',
     url:'', key:'', bucket:'cp-media',
-    nameA:'蒋龙', nameB:'张弛',
-    sub:'把每一次同框、每一句回应、每一个值得记住的瞬间，按时间收进同一份档案。'
+    nameA:'王安宇', nameB:'范丞丞',
+    sub:'生死契阔，宇子丞说。'
   },
   p:'omni',
   q:'',
@@ -757,33 +757,24 @@ var S = {
    2. 示例数据
    ========================================================= */
 function seedData(){
-  var A = '示例条目：把当天的时间、地点、经过、在场的人，以及你判断为「糖点」的细节写在这里。内容支持换行，写得越具体，日后回看越有价值。';
-  var B = '示例条目：记录下对方的原话、当天的穿搭、以及你从哪里得知这条消息（见下方链接）。';
+  var A = '示例条目：记录细节。';
+  var B = '示例条目：微博互动。';
   return [
-    { id:uid(), date:'2025-11-18', type:'活动', title:'一场公开活动的同框',
+    { id:uid(), date:'2025-11-18', type:'活动', title:'微博之夜',
       content:A, images:[], links:[{label:'来源链接', url:'https://example.com'}],
       tags:['公开活动','同框'], keywords:'站台 红毯 媒体图 现场', perspectives:['omni','a','b'] },
-    { id:uid(), date:'2025-08-02', type:'社媒', title:'社交平台上的隔空互动',
-      content:B, images:[], links:[], tags:['微博','隔空'],
+    { id:uid(), date:'2025-08-02', type:'社媒', title:'电影宣传',
+      content:B, images:[], links:[], tags:['微博','互动'],
       keywords:'点赞 评论 生日祝福 转发', perspectives:['omni','a','b'] },
-    { id:uid(), date:'2025-05-20', type:'采访', title:'一次被问到对方的采访',
+    { id:uid(), date:'2025-05-20', type:'采访', title:'XX采访',
       content:A, images:[], links:[{label:'采访视频', url:'https://example.com'}],
-      tags:['采访','回应'], keywords:'专访 提问 花絮 主持人', perspectives:['omni','a'] },
-    { id:uid(), date:'2024-12-31', type:'作品', title:'合作作品的播出记录',
-      content:B, images:[], links:[], tags:['作品','播出'],
+      tags:['采访','左键有你'], keywords:'专访 提问 花絮 主持人', perspectives:['omni','a'] },
+    { id:uid(), date:'2024-12-31', type:'作品', title:'《现在就出发1》第7期',
+      content:B, images:[], links:[], tags:['综艺','现发'],
       keywords:'剧集 定档 预告 片单', perspectives:['omni','b'] },
-    { id:uid(), date:'2024-09-14', type:'同框', title:'后台的一张合影',
+    { id:uid(), date:'2024-09-14', type:'同框', title:'合影',
       content:A, images:[], links:[{label:'原图', url:'https://example.com'}],
       tags:['后台','合影'], keywords:'后台 化妆间 合照 粉丝图', perspectives:['omni','a','b'] },
-    { id:uid(), date:'2023-06-08', type:'互动', title:'同台录制时的一段对话',
-      content:B, images:[], links:[], tags:['录制','对话'],
-      keywords:'综艺 录制 舞台 互动 片段', perspectives:['omni','a','b'] },
-    { id:uid(), date:'2022-10-01', type:'其他', title:'粉丝整理的一条时间线节点',
-      content:A, images:[], links:[], tags:['整理'],
-      keywords:'粉丝 存档 资料 出处', perspectives:['omni'] },
-    { id:uid(), date:'2021-03-27', type:'同框', title:'最早的一次公开同台',
-      content:B, images:[], links:[], tags:['起点','同台'],
-      keywords:'第一次 同台 首演 出道', perspectives:['omni','a','b'] }
   ];
 }
 
@@ -1024,7 +1015,7 @@ function renderPerspective(){
   });
   var note = '';
   if(S.p === 'omni'){
-    note = '完整档案：双人事件与只与某一方相关的事件都会出现，共 <b>'+S.events.length+'</b> 条。';
+    note = '完整档案：双人完整视角，共 <b>'+S.events.length+'</b> 条。';
   }else{
     var n = S.events.filter(function(e){ return (e.perspectives||[]).indexOf(S.p) >= 0; }).length;
     note = '只看与 <b>'+(S.p==='a'?S.cfg.nameA:S.cfg.nameB)+'</b> 相关的事件，共 <b>'+n+'</b> 条。';
@@ -1259,8 +1250,8 @@ function openEdit(id){
         '<div><label class="fl">日期</label><input class="inp" type="date" id="fDate" value="'+(e?esc(e.date):todayStr())+'"></div>'+
         '<div><label class="fl">事件类型</label><select class="sel" id="fType">'+typesOpts+'</select></div>'+
       '</div>'+
-      '<div><label class="fl">标题</label><input class="inp" id="fTitle" placeholder="一句话概括，如「后台的一张合影」" value="'+(e?esc(e.title):'')+'"></div>'+
-      '<div><label class="fl">具体内容</label><textarea class="ta" id="fContent" rows="5" placeholder="时间、地点、经过、原话、你的观察…">'+(e?esc(e.content||''):'')+'</textarea></div>'+
+      '<div><label class="fl">标题</label><input class="inp" id="fTitle" placeholder="概括" value="'+(e?esc(e.title):'')+'"></div>'+
+      '<div><label class="fl">具体内容</label><textarea class="ta" id="fContent" rows="5" placeholder="详细记录">'+(e?esc(e.content||''):'')+'</textarea></div>'+
       '<div><label class="fl">图片</label><div class="thumbs" id="fThumbs"></div>'+
         '<div class="drop" id="fDrop" style="margin-top:8px">点击或拖拽图片到这里上传（可多选）</div>'+
         '<input type="file" id="fFile" accept="image/*" multiple hidden>'+
@@ -1273,7 +1264,7 @@ function openEdit(id){
         '<p class="hint" style="margin-top:6px">这些词只参与搜索，用来把没有共同字面的事件关联起来：搜「机场」时，这条也会出现。</p>'+
       '</div>'+
       '<div><label class="fl">出现在哪些视角</label><div class="cbx" id="fPv">'+
-        '<label><input type="checkbox" value="omni"'+(pv.indexOf('omni')>=0?' checked':'')+'> 全知视角</label>'+
+        '<label><input type="checkbox" value="omni"'+(pv.indexOf('omni')>=0?' checked':'')+'> 总时间线</label>'+
         '<label><input type="checkbox" value="a"'+(pv.indexOf('a')>=0?' checked':'')+'> '+esc(S.cfg.nameA)+'视角</label>'+
         '<label><input type="checkbox" value="b"'+(pv.indexOf('b')>=0?' checked':'')+'> '+esc(S.cfg.nameB)+'视角</label>'+
       '</div></div>'+
