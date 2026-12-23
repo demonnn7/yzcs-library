@@ -978,7 +978,25 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
 .bgm-b:hover{color:var(--ink);background:var(--card2)}
 .bgm-b.play{width:30px;height:30px;font-size:11px;color:#2A1F0B;background:var(--y)}
 .bgm-b:disabled{opacity:.45;cursor:default}
-.bgm-t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;padding:0 2px}
+.bgm-t{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;padding:0 14px 0 2px;
+  position:relative;cursor:pointer;border-radius:2px}
+.bgm-t:hover b{color:var(--y)}
+.bgm-cv{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-style:normal;
+  font-size:7px;line-height:1;color:var(--ink3);transition:.2s}
+.bgm.picking .bgm-cv{color:var(--y);transform:translateY(-50%) rotate(180deg)}
+/* 曲单（点曲名弹出的浮层，向上展开） */
+.bgm-menu{position:absolute;left:0;right:0;bottom:calc(100% + 7px);z-index:66;padding:4px;
+  max-height:min(46vh,240px);overflow:auto;background:var(--bg2);border:var(--lb2) solid var(--line);
+  box-shadow:4px 4px 0 var(--line)}
+.bgm-menu[hidden]{display:none}
+.bgm-mi{display:flex;align-items:center;gap:6px;width:100%;padding:5px 6px;cursor:pointer;
+  font-family:var(--body);font-size:11px;line-height:1.5;text-align:left;color:var(--ink2);
+  background:transparent;border:0}
+.bgm-mi:hover{background:var(--card2);color:var(--ink)}
+.bgm-mi.on{background:var(--y);color:#2A1F0B}
+.bgm-mi.on:hover{background:var(--y);color:#2A1F0B}
+.bgm-mi i{flex:0 0 auto;font-style:normal;font-family:var(--num);font-size:9px;min-width:13px;opacity:.75}
+.bgm-mi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bgm-t b{font-family:var(--body);font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;max-width:190px;font-weight:400}
 .bgm-t span{font-size:9.5px;letter-spacing:.1em;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -990,7 +1008,9 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
 #bgmRows .bgmrow{display:grid;grid-template-columns:16px 1fr 28px 28px;gap:5px;align-items:center;margin-bottom:8px;
   padding-bottom:8px;border-bottom:1px dashed var(--line)}
 #bgmRows .bgmrow [data-k="url"]{grid-column:2 / -1;font-size:11px}
-#bgmRows .bgmrow b{font-family:var(--num);font-size:10px;color:var(--ink3);text-align:center;font-weight:400}
+#bgmRows .bgmrow b{font-family:var(--num);font-size:10px;color:var(--ink3);text-align:center;font-weight:400;
+  cursor:pointer;padding:4px 0;border-radius:2px}
+#bgmRows .bgmrow b:hover{color:var(--y);background:var(--card2)}
 #bgmRows .inp{width:100%}
 #bgmRows .btn{padding:3px 0;min-width:0}
 
@@ -1624,9 +1644,12 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
 <div class="bgm" id="bgmBar" hidden>
   <button class="bgm-b" type="button" id="bgmPrev" title="上一首">«</button>
   <button class="bgm-b play" type="button" id="bgmPlay" title="播放 / 暂停">▶</button>
-  <div class="bgm-t"><b id="bgmName">还没放音源</b><span id="bgmSub">去设置里加一首</span></div>
+  <div class="bgm-t" id="bgmPick" role="button" tabindex="0" title="点这里选一首">
+    <b id="bgmName">还没放音源</b><span id="bgmSub">去设置里加一首</span><i class="bgm-cv">▾</i>
+  </div>
   <button class="bgm-b" type="button" id="bgmNext" title="下一首">»</button>
   <button class="bgm-x" type="button" id="bgmMin" title="收起">–</button>
+  <div class="bgm-menu" id="bgmMenu" hidden></div>
 </div>
 
 <div class="lb" id="lb">
@@ -4163,6 +4186,7 @@ function bgmPaint(){
   var pv=$('#bgmPrev'), nx=$('#bgmNext');
   if(pv) pv.disabled=l.length<2; if(nx) nx.disabled=l.length<2;
   bar.classList.toggle('mini',!!BGM.mini);
+  if(bgmMenuOpen()) bgmMenuPaint();
 }
 function bgmShow(){ var b=$('#bgmBar'); if(!b) return; b.hidden=false; bgmPaint(); }
 function bgmHide(){ var b=$('#bgmBar'); if(b) b.hidden=true; }
@@ -4248,6 +4272,26 @@ function bgmStep(d){
   BGM.err='';
   if(BGM.on||d!==0) bgmPlay(); else bgmPaint();
 }
+/* —— 曲单：点播放条上的曲名，直接选任意一首 —— */
+function bgmMenuOpen(){ var m=$('#bgmMenu'); return !!(m && !m.hidden); }
+function bgmMenuPaint(){
+  var m=$('#bgmMenu'); if(!m) return;
+  m.innerHTML=bgmList().map(function(x,i){
+    return '<button type="button" class="bgm-mi'+(i===BGM.i?' on':'')+'" data-bgmi="'+i+'">'+
+      '<i>'+(i===BGM.i?'▸':(i+1))+'</i><span>'+esc(x.name||('第 '+(i+1)+' 首'))+'</span></button>';
+  }).join('');
+}
+function bgmMenuToggle(force){
+  var m=$('#bgmMenu'), b=$('#bgmBar'); if(!m||!b) return;
+  var open=(typeof force==='boolean')?force:m.hidden;
+  if(open && bgmList().length<2){ m.hidden=true; b.classList.remove('picking'); return; }
+  if(open){ bgmMenuPaint(); m.hidden=false; } else { m.hidden=true; }
+  b.classList.toggle('picking',!!open);
+}
+function bgmPick(i){
+  var l=bgmList(); if(!l[i]) return;
+  BGM.i=i; BGM.err=''; bgmMenuToggle(false); bgmPaint(); bgmPlay();
+}
 /* 序章最后一句「丞哥，你听」：出现播放条 + 从第一首开始放 */
 function bgmAutoStart(){
   bgmShow(); BGM.i=0;
@@ -4269,7 +4313,7 @@ function renderBgmRows(){
   var l=bgmList();
   box.innerHTML = l.length ? l.map(function(x,i){
     var isLocal=/^idb:/i.test(String(x.url||''));
-    return '<div class="bgmrow"><b>'+(i+1)+'</b>'+
+    return '<div class="bgmrow"><b data-bgtry="'+i+'" title="点这里试听这首">'+(i+1)+'</b>'+
       '<input class="inp" data-bg="'+i+'" data-k="name" placeholder="曲名" value="'+esc(x.name||'')+'">'+
       '<button type="button" class="btn btn-g btn-sm" data-bgu="'+i+'" title="上移">↑</button>'+
       '<button type="button" class="btn btn-g btn-sm" data-bgrm="'+i+'" title="删除">×</button>'+
@@ -4310,6 +4354,14 @@ function bindBgmSettings(){
     if(i===null) return; write(+i, t.getAttribute('data-k'), t.value);
   });
   box.addEventListener('click',function(e){
+    var tr2=e.target.closest('[data-bgtry]');
+    if(tr2){
+      var i2=+tr2.getAttribute('data-bgtry'), L2=bgmList();
+      if(!L2[i2]) return;
+      BGM.i=i2; BGM.err=''; bgmPaint(); bgmPlay();
+      toast('试听：'+(L2[i2].name||('第 '+(i2+1)+' 首')));
+      return;
+    }
     var rm=e.target.closest('[data-bgrm]'), up=e.target.closest('[data-bgu]');
     if(rm){ var l=bgmList(); l.splice(+rm.getAttribute('data-bgrm'),1); bgmSave(l); if(BGM.i>=l.length) BGM.i=0; renderBgmRows(); bgmPaint(); return; }
     if(up){ var i=+up.getAttribute('data-bgu'); if(i<=0) return; var a=bgmList(); var t=a[i-1]; a[i-1]=a[i]; a[i]=t; bgmSave(a); renderBgmRows(); bgmPaint(); }
@@ -4319,7 +4371,24 @@ function bindBgmSettings(){
     var l=bgmList(); l.push({ name:'', url:'' }); bgmSave(l); renderBgmRows(); bgmPaint();
   });
   var tr=$('#bgmTry');
-  if(tr) tr.addEventListener('click',function(){ BGM.i=0; bgmPlay(); });
+  if(tr) tr.addEventListener('click',function(){ bgmPlay(); });   /* 播当前选中的那首 */
+
+  /* 点播放条上的曲名 → 曲单，点哪首播哪首 */
+  var pk=$('#bgmPick'), mn=$('#bgmMenu');
+  if(pk){
+    pk.addEventListener('click',function(){ bgmMenuToggle(); });
+    pk.addEventListener('keydown',function(e){
+      if(e.key==='Enter'||e.key===' '){ e.preventDefault(); bgmMenuToggle(); }
+    });
+  }
+  if(mn) mn.addEventListener('click',function(e){
+    var t=e.target.closest('[data-bgmi]'); if(!t) return;
+    bgmPick(+t.getAttribute('data-bgmi'));
+  });
+  document.addEventListener('click',function(e){
+    var b=$('#bgmBar'); if(!b || b.contains(e.target)) return;
+    bgmMenuToggle(false);
+  });
 
   /* ＋ 上传音频：选文件 → 传 R2 → 自动新增一条并填好地址 */
   var up=$('#bgmUp'), fi=$('#bgmFile');
