@@ -2240,7 +2240,7 @@ function renderChrome(){
   $('#modePill').classList.toggle('local',local);
   $('#modeTxt').textContent=local?'本地':'已连接';
   var names={home:'入口',timeline:'时间线',posts:'推文库',materials:'物料馆',talk:'讨论室'};
-  document.title=S.cfg.nameA+' × '+S.cfg.nameB+' · '+(names[S.view]||'档案');
+  document.title='宇子丞说档案馆';
   $$('[data-nav]').forEach(function(a){ a.classList.toggle('on', a.getAttribute('data-nav')===S.view); });
 }
 function emptyBox(title,desc,addLabel,kind){
@@ -4221,7 +4221,7 @@ function bgmShowIdle(){
   bgmPaint();
 }
 function bgmStop(){ try{ if(BGM.el){ BGM.el.pause(); } }catch(e){} BGM.on=false; BGM.err=''; bgmPaint(); }
-window.CP_BGM={ play:bgmPlay, toggle:bgmToggle, next:function(){ bgmStep(1); }, prev:function(){ bgmStep(-1); },
+window.CP_BGM={ play:bgmPlay, toggle:bgmToggle, next:function(){ bgmStep(1); }, prev:function(){ bgmStep(-1); },   state:function(){ return { i:BGM.i, on:BGM.on, err:BGM.err }; },
   autoStart:bgmAutoStart, showIdle:bgmShowIdle, stop:bgmStop, show:bgmShow, hide:bgmHide };
 
 function renderBgmRows(){
@@ -4860,6 +4860,17 @@ body.intro-on{overflow:hidden!important}
 .in-bub.wait .tip{color:#C4402F;font-size:7px;right:8px;bottom:4px}
 @keyframes bubNudge{0%,100%{transform:none}50%{transform:translateY(-2px)}}
 
+/* 「你也打开声音听听看吧^^」：音乐开始后在画面右下角冒一下 */
+.in-soundtip{position:absolute;right:6px;bottom:5px;z-index:8;max-width:66%;
+  font-size:7.5px;line-height:1.65;letter-spacing:.04em;color:#FFF9F0;
+  background:rgba(10,8,18,.92);border:2px solid var(--gold);padding:3px 7px 4px;
+  box-shadow:2px 2px 0 rgba(0,0,0,.55);
+  opacity:0;transform:translateY(5px) scale(.96);pointer-events:none;
+  transition:opacity .3s,transform .42s cubic-bezier(.2,1.6,.4,1)}
+.in-soundtip.on{opacity:1;transform:none}
+.in-soundtip::before{content:'♪';margin-right:3px;color:var(--gold)}
+
+
 /* 道具弹窗（居中，不自动消失） */
 .in-pop{position:absolute;left:50%;top:52%;z-index:7;width:78%;
   transform:translate(-50%,-50%) scale(.94);opacity:0;pointer-events:none;
@@ -5205,6 +5216,8 @@ body.intro-on{overflow:hidden!important}
         </div>
 
         <div class="in-bub" id="inBub"><span class="who"></span><span class="tx"></span><i class="tip">▼ 点一下</i></div>
+        <div class="in-soundtip" id="inSoundTip">你也打开声音听听看吧^^</div>
+
 
         <div class="in-pop" id="inPop">
           <div class="pt">获得道具</div>
@@ -6207,16 +6220,35 @@ function drawBoy(x,y,C,f){
   function camTarget(){ return Math.max(0,Math.min(worldEnd()-W*0.52, pair.x-W*0.32)); }
 
   /* ---------- 触发 ---------- */
-  var bgmFired=false;
+    var bgmFired=false;
   function startFinalMusic(){
     if(bgmFired) return;
     bgmFired=true;
     if(muted) return;
-    if(window.CP_BGM){ window.CP_BGM.autoStart(); return; }
+    if(window.CP_BGM){ window.CP_BGM.autoStart(); waitMusicThenTip(); return; }
     var a=realAudio();
-    if(a){ var p=a.play(); if(p&&p.catch) p.catch(function(){}); }
-    else musicStart();
+    if(a){ var p=a.play(); if(p&&p.catch) p.catch(function(){}); waitMusicThenTip(); }
+    else{ musicStart(); waitMusicThenTip(); }
   }
+  /* 等音乐真的开始放了，再冒提示（最多等 ~4 秒） */
+  function waitMusicThenTip(){
+    var n=0;
+    (function loop(){
+      n++;
+      var on=false;
+      try{ on=!!(window.CP_BGM && window.CP_BGM.state && window.CP_BGM.state().on); }catch(e){}
+      if(on){ showSoundTip(); return; }
+      if(n<34) setTimeout(loop,120);
+    })();
+  }
+  var soundTipDone=false;
+  function showSoundTip(){
+    if(soundTipDone) return; soundTipDone=true;
+    var t=$('inSoundTip'); if(!t) return;
+    setTimeout(function(){ t.classList.add('on'); },260);        /* 淡入 */
+    setTimeout(function(){ t.classList.remove('on'); },9800);    /* 9.8 秒后自己淡出 */
+  }
+
   var cardHold=false, cardTimers=[], finalGate=false;
   function onEnter(s){
     var first=!s.seen;
