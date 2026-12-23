@@ -4003,7 +4003,7 @@ function bind(){
     S.cfg.mode=(url&&key)?'supabase':'local';
     saveCfg(); _client=null; S.data={events:null,posts:null,mats:null};
     $$('#modePick button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode')===S.cfg.mode); });
-    ensureView().then(function(){ toast(S.cfg.mode==='supabase'?'已连接':'已保存'); });
+    ensureView().then(function(){ toast(S.cfg.mode==='supabase'?'已连接':'已保存'); bgmCloudPull(); });
   });
   if($('#setEp')) $('#setEp').addEventListener('change',function(e){
     var v=String(e.target.value||'').trim();
@@ -4091,7 +4091,47 @@ var BGM={ i:0, el:null, on:false, mini:false, err:'' };
 function bgmList(){
   try{ var a=JSON.parse(localStorage.getItem(K_BGM)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
 }
-function bgmSave(a){ try{ localStorage.setItem(K_BGM,JSON.stringify(a)); }catch(e){} }
+function bgmSave(a){ try{ localStorage.setItem(K_BGM,JSON.stringify(a)); }catch(e){} bgmCloudPush(a); }
+/* —— 曲库云端同步（Supabase 表 cp_bgm）：换设备打开也自带歌单 —— */
+var _bgmPushing=false, _bgmDirty=false;
+function bgmCloudOn(){ return S.cfg.mode==='supabase' && !!S.cfg.url && !!S.cfg.key; }
+function bgmCloudPull(){
+  if(!bgmCloudOn()) return Promise.resolve(false);
+  return sb().from('cp_bgm').select('name,url,sort').order('sort',{ascending:true}).then(function(res){
+    if(res.error) throw new Error(res.error.message);
+    var rows=res.data||[];
+    var arr=rows.map(function(r){ return { name:r.name||'', url:r.url||'' }; })
+                .filter(function(x){ return x.url && !/^idb:/i.test(x.url); });
+    /* 这台设备专有的本地音源（idb:）不覆盖，接在后面 */
+    var mine=bgmList().filter(function(x){ return x&&/^idb:/i.test(String(x.url||'')); });
+    arr=arr.concat(mine);
+    if(!arr.length) return false;
+    try{ localStorage.setItem(K_BGM,JSON.stringify(arr)); }catch(e){}
+    if(BGM.i>=arr.length) BGM.i=0;
+    renderBgmRows(); bgmPaint();
+    return true;
+  }).catch(function(err){ try{ console.warn('曲库拉取失败：',err.message); }catch(e){} return false; });
+}
+function bgmCloudPush(list){
+  if(!bgmCloudOn()) return;
+  var arr=(list||bgmList()).filter(function(x){ return x && x.url && !/^idb:/i.test(String(x.url)); });
+  if(_bgmPushing){ _bgmDirty=true; return; }
+  _bgmPushing=true; _bgmDirty=false;
+  sb().from('cp_bgm').delete().not('id','is',null).then(function(del){
+    if(del.error) throw new Error(del.error.message);
+    if(!arr.length) return null;
+    return sb().from('cp_bgm').insert(arr.map(function(x,i){ return { name:x.name||'', url:x.url, sort:i }; }));
+  }).then(function(res){
+    if(res&&res.error) throw new Error(res.error.message);
+  }).catch(function(err){
+    try{ console.warn('曲库同步失败：',err.message); }catch(e){}
+    if(S.me&&S.me.role==='admin') toast('曲库没同步到云端：'+err.message);
+  }).then(function(){
+    _bgmPushing=false;
+    if(_bgmDirty) bgmCloudPush(bgmList());
+  });
+}
+
 function bgmEl(){
   if(BGM.el) return BGM.el;
   var a=new Audio(); a.preload='auto'; a.volume=0.6; a.loop=false;
@@ -4330,6 +4370,7 @@ function boot(){
   renderBgmRows();
   bindBgmSettings();
   bgmPaint();
+  bgmCloudPull();          /* 线上模式：把云端的歌单拉回来 */
   if(S.view==='talk') renderTalk();
 }
 boot();
