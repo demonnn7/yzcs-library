@@ -3043,7 +3043,7 @@ function talkDetailHtml(t){
           '</div>';
       }).join(''):'<div class="tk-c tk-none">还没有人评论，来当第一个</div>')+
       (isLogin()
-        ?'<div class="tk-cform"><textarea class="ta" rows="2" data-cin="'+esc(t.id)+'" placeholder="说点什么吧…"></textarea>'+
+        ?'<div class="tk-cform"><textarea class="ta" rows="2" data-cin="'+esc(t.id)+'" placeholder="说点什么吧..."></textarea>'+
           '<div class="tk-cbar"><button type="button" class="tkc-add" data-cadd="'+esc(t.id)+'">＋ 图</button>'+
           '<span class="tkc-n" data-cn="'+esc(t.id)+'"></span>'+
           '<button type="button" class="btn btn-acc btn-sm" data-send="'+esc(t.id)+'">发送</button></div>'+
@@ -7304,7 +7304,7 @@ function drawBoy(x,y,C,f){
     {city:'春晚',date:'2026年初',sub:'这个情人节过的真不错。',deco:'stage',items:['pony']},
     {city:'桂林',date:'2025年11月',sub:'在烟花中许下幸福健康的愿望。',deco:'karst',fx:'fire'},
     {city:'意大利',date:'2025年10月',sub:'所以以后什么事都得听他的了。',deco:'tower',items:['clover']},
-    {city:'齐齐哈尔',date:'2025年9月',sub:'“当然了！”“牛——！”',deco:'kang',fx:'talk1'},
+    {city:'齐齐哈尔',date:'2025年9月',sub:'“当然了！”“牛--！”',deco:'kang',fx:'talk1'},
     {city:'林芝',date:'2025年7月',sub:'“老公！”',deco:'peach',items:['garlic']},
     {city:'陵水',date:'2024年11月',sub:'委屈你哄哄我就好了。',deco:'fence',items:['disc']},
     {city:'宁波',date:'2023年末',sub:'这次我们也是竹马。',deco:'door',items:['diary'],items2:['letter'],fx:'talk2'},
@@ -7385,7 +7385,7 @@ function drawBoy(x,y,C,f){
       var n=0; if(typeof bgmList==='function') n=bgmList().length;
       if(!n) return;
       var i=n>1?1:0;
-      if(window.CP_BGM && window.CP_BGM.introStart) window.CP_BGM.introStart(i,0.42);
+      if(window.CP_BGM && window.CP_BGM.introStart) window.CP_BGM.introStart(i,0.15);
     }catch(e){}
   }
   /* 等音乐真的开始放了，再冒提示（最多等 ~4 秒） */
@@ -8116,7 +8116,9 @@ function drawBoy(x,y,C,f){
        .in-cross 是整块方向键底板（中间和下面是 span 占位，没有 data-k），
        拇指按偏一点落到空隙上，也会被当成点屏幕——所以整块 .in-keys 都不算 */
     var tg=ev.target;
-    if(tg&&tg.closest&&tg.closest('[data-k],#inZoom,#btnReplay,#inStart,#inStart2,#inSkip,.in-cross,.in-keys')) return;
+    /* 只把「方向键底板 + 面板上的功能键」当操作；A / B 两颗是按一下就推进对话的，
+       所以它们不算，会落到下面 cardAdvance / bubAdvance 的分支里 */
+    if(tg&&tg.closest&&tg.closest('#inZoom,#btnReplay,#inStart,#inStart2,#inSkip,.in-cross,#inBag')) return;
     /* 提示门在：这一下只用来关框，不推进别的 */
     if(gateOn){ closeSoundGate(); ev.preventDefault(); ev.stopPropagation(); return; }
     if(chapOpen) return;
