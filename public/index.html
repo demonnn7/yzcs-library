@@ -1200,6 +1200,20 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
 .tk-none{font-size:11.5px;color:var(--ink3);border-bottom:0}
 .tk-form{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
 .tk-form .ta{flex:1;min-height:46px}
+/* 讨论室：点进帖子才看评论 */
+.tk-tk{font-family:var(--serif);font-size:15px;font-weight:600;color:var(--ink);line-height:1.45;cursor:pointer}
+.tk-tk:hover{color:var(--a);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.tk-back{font:inherit;font-size:11px;letter-spacing:.06em;padding:4px 10px;margin-bottom:10px;cursor:pointer;
+  color:var(--ink2);background:var(--card);border:var(--lb2) solid var(--line);box-shadow:2px 2px 0 var(--line)}
+.tk-back:hover{color:var(--ink);border-color:var(--ink3)}
+.tk-back:active{transform:translate(1px,1px);box-shadow:none}
+.tk-op{display:inline-block;margin-left:6px;padding:0 4px;font-size:9px;line-height:1.6;letter-spacing:.08em;
+  color:var(--a);border:1px solid var(--a);vertical-align:1px;white-space:nowrap}
+.tk-c-op{background:color-mix(in srgb,var(--a) 7%,transparent);padding-left:7px;padding-right:7px}
+.tk-cmts{margin-top:12px;padding:12px 14px;border:var(--lb2) solid var(--line);background:var(--card);box-shadow:4px 4px 0 var(--line)}
+.tk-ch{margin:0 0 6px;font-family:var(--serif);font-size:13.5px;font-weight:600;color:var(--ink);letter-spacing:.04em}
+.tk-ch span{font-family:var(--num);font-size:11px;color:var(--ink3);font-weight:400}
+.tk-cnum{font-size:11px;color:var(--ink3)}
 .tkempty{border:var(--lb2) dashed var(--line);background:var(--card2);padding:26px 18px;text-align:center}
 .tkempty b{display:block;font-family:var(--serif);font-size:15px;color:var(--ink);margin-bottom:6px}
 .tkempty p{margin:0 0 12px;font-size:12px;color:var(--ink3)}
@@ -1806,7 +1820,7 @@ var S = {
   tl:{ q:'', from:'', to:'', sort:'desc', year:'', openId:'' },
   po:{ q:'', plat:{}, tag:{}, st:{}, end:{}, car:{}, ch:{}, author:'', pg:1 },
   ma:{ kind:'', year:'', q:'', who:'omni' },
-  talk:{ q:'', list:null, cmts:null, open:{}, busy:false, err:'' },
+  talk:{ q:'', list:null, cmts:null, open:{}, view:'', busy:false, err:'' },
   me:null,
   data:{ events:null, posts:null, mats:null },
   detail:{ kind:'', id:'' },
@@ -2899,13 +2913,20 @@ function renderTalk(){
       '<button class="btn btn-acc btn-sm" id="tkNew2" type="button">发帖</button></div>';
     return;
   }
+  /* 点进某个帖子时才渲染详情，列表里不再直接铺开评论 */
+  var one=null;
+  if(S.talk.view){
+    one=list.filter(function(t){ return String(t.id)===String(S.talk.view); })[0];
+    if(!one) S.talk.view='';
+  }
+  if(one){ body.innerHTML=talkDetailHtml(one); return; }
+
   var liked=likedOf();
   body.innerHTML=list.map(function(t){
     var cs=cmtsOf(t.id);
-    var open=!!S.talk.open[t.id];
     var on=!!liked[t.id];
-    return '<article class="tk" data-id="'+esc(t.id)+'">'+
-      '<div class="tk-h"><b class="tk-t">'+hl(t.title||'(无标题)')+'</b>'+
+    return '<article class="tk" data-id="'+esc(t.id)+'" data-tkop="'+esc(t.id)+'">'+
+      '<div class="tk-h"><b class="tk-tk" data-tkop="'+esc(t.id)+'">'+hl(t.title||'(无标题)')+'</b>'+
         '<span class="tk-m">'+esc(t.author||'匿名')+' · '+esc(talkTime(t.created_at))+'</span>'+
         (meIsAdmin()
           ?'<button type="button" class="tk-del" data-tkdel="'+esc(t.id)+'" title="删除这帖">×</button>':'')+
@@ -2915,25 +2936,69 @@ function renderTalk(){
           return '<img src="'+esc(src)+'" alt="图 '+(i+1)+'" data-tkview="'+esc(src)+'" loading="lazy">';
         }).join('')+'</div>':'')+
       ((t.links&&t.links.length)?'<div class="tk-links">'+t.links.map(function(l){
-          return '<a class="tk-link" href="'+esc(l.url)+'" target="_blank" rel="noopener">🔗 '+esc(l.label||l.url)+'</a>';
+          return '<a class="tk-link" href="'+esc(l.url)+'" target="_blank" rel="noopener" data-stop="1">🔗 '+esc(l.label||l.url)+'</a>';
         }).join('')+'</div>':'')+
       '<div class="tk-a">'+
         '<button type="button" class="tk-btn'+(on?' on':'')+'" data-like="'+esc(t.id)+'">'+(on?'♥ 已赞':'♡ 赞')+' <span>'+(t.likes||0)+'</span></button>'+
-        '<button type="button" class="tk-btn" data-cmt="'+esc(t.id)+'">评论 <span>'+cs.length+'</span></button>'+
-      '</div>'+
-      '<div class="tk-cbox"'+(open?'':' hidden')+'>'+
-        (cs.length?cs.map(function(c){
-          return '<div class="tk-c"><b>'+esc(c.author||'匿名')+'</b>'+
-            '<span class="tk-ct">'+esc(talkTime(c.created_at))+'</span>'+
-            '<p>'+esc(c.body||'')+'</p></div>';
-        }).join(''):'<div class="tk-c tk-none">还没有评论</div>')+
-        (isLogin()
-          ?'<div class="tk-form"><textarea class="ta" rows="2" data-cin="'+esc(t.id)+'" placeholder="说点什么…"></textarea>'+
-            '<button type="button" class="btn btn-acc btn-sm" data-send="'+esc(t.id)+'">发送</button></div>'
-          :'<div class="tk-c tk-none">登录后可以评论</div>')+
+        '<button type="button" class="tk-btn" data-tkop="'+esc(t.id)+'">评论 <span>'+cs.length+'</span> ›</button>'+
       '</div>'+
       '</article>';
   }).join('');
+}
+/* 帖子详情：全文 + 全部评论 + 评论框。评论者就是楼主时挂「楼主」标记 */
+function talkIsOp(t,c){ return !!(t&&t.author&&c&&c.author&&String(c.author)===String(t.author)); }
+function talkDetailHtml(t){
+  var cs=cmtsOf(t.id), liked=likedOf(), on=!!liked[t.id];
+  var h='<button type="button" class="tk-back" data-tkback="1">‹ 返回列表</button>';
+  h+='<article class="tk">'+
+    '<div class="tk-h"><b class="tk-tk" style="cursor:default">'+hl(t.title||'(无标题)')+'</b>'+
+      '<span class="tk-m">'+esc(t.author||'匿名')+(t.author?'<span class="tk-op">楼主</span>':'')+' · '+esc(talkTime(t.created_at))+'</span>'+
+      (meIsAdmin()?'<button type="button" class="tk-del" data-tkdel="'+esc(t.id)+'" title="删除这帖">×</button>':'')+
+    '</div>'+
+    (t.body?'<p class="tk-b">'+hl(t.body)+'</p>':'')+
+    ((t.images&&t.images.length)?'<div class="tk-imgs">'+t.images.map(function(src,i){
+        return '<img src="'+esc(src)+'" alt="图 '+(i+1)+'" data-tkview="'+esc(src)+'" loading="lazy">';
+      }).join('')+'</div>':'')+
+    ((t.links&&t.links.length)?'<div class="tk-links">'+t.links.map(function(l){
+        return '<a class="tk-link" href="'+esc(l.url)+'" target="_blank" rel="noopener" data-stop="1">🔗 '+esc(l.label||l.url)+'</a>';
+      }).join('')+'</div>':'')+
+    '<div class="tk-a">'+
+      '<button type="button" class="tk-btn'+(on?' on':'')+'" data-like="'+esc(t.id)+'">'+(on?'♥ 已赞':'♡ 赞')+' <span>'+(t.likes||0)+'</span></button>'+
+      '<span class="tk-cnum">'+cs.length+' 条评论</span>'+
+    '</div>'+
+    '</article>'+
+    '<section class="tk-cmts">'+
+      '<h4 class="tk-ch">评论 <span>'+cs.length+'</span></h4>'+
+      (cs.length?cs.map(function(c){
+        return '<div class="tk-c'+(talkIsOp(t,c)?' tk-c-op':'')+'"><b>'+esc(c.author||'匿名')+'</b>'+
+          (talkIsOp(t,c)?'<span class="tk-op">楼主</span>':'')+
+          '<span class="tk-ct">'+esc(talkTime(c.created_at))+'</span>'+
+          '<p>'+esc(c.body||'')+'</p></div>';
+      }).join(''):'<div class="tk-c tk-none">还没有人评论，来当第一个</div>')+
+      (isLogin()
+        ?'<div class="tk-form"><textarea class="ta" rows="2" data-cin="'+esc(t.id)+'" placeholder="说点什么…"></textarea>'+
+          '<button type="button" class="btn btn-acc btn-sm" data-send="'+esc(t.id)+'">发送</button></div>'
+        :'<div class="tk-c tk-none">登录后可以评论</div>')+
+    '</section>';
+  return h;
+}
+function openTalkThread(id){
+  if(!id) return;
+  S.talk.view=String(id);
+  try{ history.pushState({ tkView:S.talk.view }, ''); }catch(e){}
+  renderTalk();
+  try{
+    var b=$('#tkBody');
+    if(b) window.scrollTo({ top:Math.max(0, b.getBoundingClientRect().top+window.pageYOffset-78), behavior:'smooth' });
+  }catch(e){}
+}
+function closeTalkThread(){
+  var had=false;
+  try{ had=!!(history.state&&history.state.tkView); }catch(e){}
+  S.talk.view='';
+  renderTalk();
+  if(had){ try{ history.back(); }catch(e){} }
+  try{ window.scrollTo({ top:0, behavior:'smooth' }); }catch(e){}
 }
 function openTalkNew(){
   if(!isLogin()){ toast('先点右上角「登录」，登录后才能发帖'); return; }
@@ -3765,16 +3830,25 @@ var SQL_TEXT=[
 '  title text not null,',
 '  body text,',
 '  author text,',
-'  uid uuid,',
+'  uid text,',
 '  likes int default 0,',
 '  liked_by text[] default \'{}\',',
+"  images jsonb not null default '[]'::jsonb,",
+"  links  jsonb not null default '[]'::jsonb,",
 '  created_at timestamptz default now()',
 ');',
+'-- 表已经建过的话，补这两列（发帖时带图/带链接要用）',
+"alter table cp_talk add column if not exists images jsonb not null default '[]'::jsonb;",
+"alter table cp_talk add column if not exists links  jsonb not null default '[]'::jsonb;",
 'alter table cp_talk enable row level security;',
 'drop policy if exists "read all" on cp_talk;',
-'create policy "read all" on cp_talk for select using (true);',
 'drop policy if exists "write login" on cp_talk;',
-'create policy "write login" on cp_talk for all to authenticated using (true) with check (true);',
+'drop policy if exists cp_talk_read on cp_talk;',
+'drop policy if exists cp_talk_write on cp_talk;',
+'drop policy if exists cp_talk_del on cp_talk;',
+'create policy cp_talk_read on cp_talk for select to anon, authenticated using (true);',
+'create policy cp_talk_write on cp_talk for insert to anon, authenticated with check (true);',
+'create policy cp_talk_del on cp_talk for delete to authenticated using (true);',
 '',
 '-- 5) 讨论室 · 评论',
 'create table if not exists cp_talk_c (',
@@ -3782,14 +3856,21 @@ var SQL_TEXT=[
 '  talk_id uuid references cp_talk(id) on delete cascade,',
 '  body text,',
 '  author text,',
-'  uid uuid,',
+'  uid text,',
 '  created_at timestamptz default now()',
 ');',
 'alter table cp_talk_c enable row level security;',
+'-- 访客账号 id 是 text（u + 十六进制），不是 uuid，这里一并修正',
+'alter table cp_talk   alter column uid type text using uid::text;',
+'alter table cp_talk_c alter column uid type text using uid::text;',
 'drop policy if exists "read all" on cp_talk_c;',
-'create policy "read all" on cp_talk_c for select using (true);',
 'drop policy if exists "write login" on cp_talk_c;',
-'create policy "write login" on cp_talk_c for all to authenticated using (true) with check (true);',
+'drop policy if exists cp_talkc_read on cp_talk_c;',
+'drop policy if exists cp_talkc_write on cp_talk_c;',
+'drop policy if exists cp_talkc_del on cp_talk_c;',
+'create policy cp_talkc_read on cp_talk_c for select to anon, authenticated using (true);',
+'create policy cp_talkc_write on cp_talk_c for insert to anon, authenticated with check (true);',
+'create policy cp_talkc_del on cp_talk_c for delete to authenticated using (true);',
 '',
 '-- 6) 站点文案（网站使用 / 关于本站，站长可改）',
 'create table if not exists cp_site (',
@@ -4065,9 +4146,12 @@ function bind(){
   $('#tkQ').addEventListener('input',function(e){
     clearTimeout(window._tq);
     var v=e.target.value;
-    window._tq=setTimeout(function(){ S.talk.q=v; renderTalk(); },160);
+    window._tq=setTimeout(function(){ S.talk.q=v; S.talk.view=''; renderTalk(); },160);
   });
   $('#tkNew').addEventListener('click',openTalkNew);
+  window.addEventListener('popstate',function(){
+    if(typeof S!=='undefined' && S.talk && S.talk.view){ S.talk.view=''; renderTalk(); }
+  });
   $('#tkBody').addEventListener('click',function(e){
     if(e.target.closest('#tkNew2')){ openTalkNew(); return; }
     if(e.target.closest('[data-act="tkReload"]')){ S.talk.list=null; loadTalk().then(renderTalk); return; }
@@ -4075,10 +4159,12 @@ function bind(){
     if(lk){ toggleLike(lk.getAttribute('data-like')); return; }
     var dl2=e.target.closest('[data-tkdel]');
     if(dl2){ deleteTalkPost(dl2.getAttribute('data-tkdel')); return; }
-    var cm=e.target.closest('[data-cmt]');
-    if(cm){ var id=cm.getAttribute('data-cmt'); S.talk.open[id]=!S.talk.open[id]; renderTalk(); return; }
     var sd=e.target.closest('[data-send]');
     if(sd){ sendComment(sd.getAttribute('data-send')); return; }
+    var bk=e.target.closest('[data-tkback]');
+    if(bk){ closeTalkThread(); return; }
+    var op=e.target.closest('[data-tkop]');
+    if(op && !e.target.closest('a') && !e.target.closest('img')){ openTalkThread(op.getAttribute('data-tkop')); return; }
   });
 
   $('#maKind').addEventListener('click',function(e){
