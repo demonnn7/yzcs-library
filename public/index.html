@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>宇子丞说 · 档案</title>
 <script>try{var t=localStorage.getItem('cp_theme');if(t)document.documentElement.setAttribute('data-theme',t);
-if(localStorage.getItem('cp_intro_done')==='1')document.documentElement.classList.add('skip-intro');}catch(e){}</script>
+var _id=localStorage.getItem('cp_intro_done')==='1',_ip=+localStorage.getItem('cp_intro_playing')||0;
+if(_id&&!(_ip&&Date.now()-_ip<3600000))document.documentElement.classList.add('skip-intro');}catch(e){}</script>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Cormorant+Garamond:wght@500;600;700&display=swap">
 <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style>
@@ -7754,8 +7755,20 @@ function drawBoy(x,y,C,f){
     requestAnimationFrame(loop);
   }
   function markIntroDone(){
+    /* 只记一笔，别动 skip-intro：那个类会把整个 .intro 立刻 display:none，
+       结尾「白光铺满全屏」就在 .intro 里面，中途加上会把动画吃掉 */
     try{ localStorage.setItem('cp_intro_done','1'); }catch(e){}
-    try{ document.documentElement.classList.add('skip-intro'); }catch(e){}
+    try{ localStorage.removeItem('cp_intro_playing'); }catch(e){}
+  }
+  /* 序章正在播（含「重新开启」重播）：刷新后要回到序章，而不是跳过它 */
+  function markIntroPlaying(){
+    try{ localStorage.setItem('cp_intro_playing',String(Date.now())); }catch(e){}
+  }
+  function introPlayingFresh(){
+    try{
+      var v=+localStorage.getItem('cp_intro_playing')||0;
+      return !!(v && (Date.now()-v)<3600000);      /* 一小时内算「还没走完」 */
+    }catch(e){ return false; }
   }
   function goHome(fast){
     markIntroDone();
@@ -7788,6 +7801,7 @@ function drawBoy(x,y,C,f){
   function replay(){
     if(document.body.classList.contains('intro-on')) return;
     try{ document.documentElement.classList.remove('skip-intro'); }catch(e){}
+    markIntroPlaying();
     if(raf){ cancelAnimationFrame(raf); raf=null; }
     if(typeTimer){ clearInterval(typeTimer); typeTimer=null; }
     musicStop(); if(audioEl){ audioEl.pause(); try{ audioEl.currentTime=0; }catch(e){} }
@@ -8633,13 +8647,14 @@ function drawBoy(x,y,C,f){
   try{ aboutLoad(); }catch(e){}
   /* 已经进过站（进过序章/点过跳过）的人：刷新只在当前页面，不再重播序章 */
   var introSeen=false;
-  try{ introSeen=localStorage.getItem('cp_intro_done')==='1'; }catch(e){}
+  try{ introSeen=(localStorage.getItem('cp_intro_done')==='1') && !introPlayingFresh(); }catch(e){}
   if(introSeen){
     intro.style.display='none';
     intro.classList.add('done');
     document.body.classList.remove('intro-on');
     try{ if(window.CP_BGM && !muted) window.CP_BGM.showIdle(); }catch(e){}
   }else{
+    markIntroPlaying();          /* 记下「序章正在播」，中途刷新能接着回到序章 */
     document.body.classList.add('intro-on');
     intro.style.display='';
     syncOrient();
