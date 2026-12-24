@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>宇子丞说 · 档案</title>
-<script>try{var t=localStorage.getItem('cp_theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<script>try{var t=localStorage.getItem('cp_theme');if(t)document.documentElement.setAttribute('data-theme',t);
+if(localStorage.getItem('cp_intro_done')==='1')document.documentElement.classList.add('skip-intro');}catch(e){}</script>
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Cormorant+Garamond:wght@500;600;700&display=swap">
 <script src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style>
@@ -420,6 +421,7 @@ a{color:inherit;text-decoration:none}
 .lb.on{opacity:1;pointer-events:auto}
 .lb-stage{max-width:100%;max-height:100%;display:flex;align-items:center;justify-content:center}
 .lb-stage img,.lb-stage video{max-width:100%;max-height:86vh;object-fit:contain;border-radius:8px;box-shadow:0 40px 100px rgba(0,0,0,.7)}
+.lb-stage img{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:auto}
 .lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center;font-size:19px;transition:.18s}
 .lb-nav:hover{background:rgba(255,255,255,.22)}
 .lb-prev{left:20px}.lb-next{right:20px}
@@ -1214,6 +1216,23 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
 .tk-ch{margin:0 0 6px;font-family:var(--serif);font-size:13.5px;font-weight:600;color:var(--ink);letter-spacing:.04em}
 .tk-ch span{font-family:var(--num);font-size:11px;color:var(--ink3);font-weight:400}
 .tk-cnum{font-size:11px;color:var(--ink3)}
+/* 评论带图 + 大图保存 */
+.tk-cform{margin-top:10px}
+.tk-cform .ta{width:100%;min-height:46px}
+.tk-cbar{display:flex;align-items:center;gap:8px;margin-top:6px}
+.tk-cbar .tkc-n{margin-right:auto}
+.tkc-add{font:inherit;font-size:11px;letter-spacing:.04em;padding:4px 9px;cursor:pointer;color:var(--ink2);
+  background:var(--card);border:var(--lb2) solid var(--line);box-shadow:2px 2px 0 var(--line)}
+.tkc-add:hover{color:var(--ink);border-color:var(--ink3)}
+.tkc-add:active{transform:translate(1px,1px);box-shadow:none}
+.tkc-n{font-size:10.5px;color:var(--ink3)}
+.tkc-th{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.tkc-th .thumb{width:56px;height:56px}
+.tk-cimgs{max-width:100%;margin:5px 0 0;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.lb-dl{position:absolute;top:18px;right:70px;height:38px;padding:0 15px;border-radius:19px;border:0;
+  background:rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;gap:6px;
+  font:inherit;font-size:12px;letter-spacing:.04em;cursor:pointer}
+.lb-dl:hover{background:rgba(255,255,255,.24)}
 .tkempty{border:var(--lb2) dashed var(--line);background:var(--card2);padding:26px 18px;text-align:center}
 .tkempty b{display:block;font-family:var(--serif);font-size:15px;color:var(--ink);margin-bottom:6px}
 .tkempty p{margin:0 0 12px;font-size:12px;color:var(--ink3)}
@@ -1529,7 +1548,7 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
 
 <nav class="tabbar" id="tabbar">
   <a href="#/" data-nav="home">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/></svg><span>入口</span>
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/></svg><span>首页</span>
   </a>
   <a href="#/timeline" data-nav="timeline">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>时间线</span>
@@ -1695,6 +1714,7 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
   <button class="lb-nav lb-prev" id="lbPrev">‹</button>
   <div class="lb-stage" id="lbStage"></div>
   <button class="lb-nav lb-next" id="lbNext">›</button>
+  <button class="lb-dl" id="lbDl" type="button" title="保存这张图">⤓ 保存</button>
   <div class="lb-cnt" id="lbCnt"></div>
 </div>
 
@@ -2419,7 +2439,7 @@ function renderChrome(){
   var local=S.cfg.mode==='local';
   $('#modePill').classList.toggle('local',local);
   $('#modeTxt').textContent=local?'本地':'已连接';
-  var names={home:'入口',timeline:'时间线',posts:'推文库',materials:'物料馆',talk:'讨论室'};
+  var names={home:'首页',timeline:'时间线',posts:'推文库',materials:'物料馆',talk:'讨论室'};
   document.title='宇子丞说档案馆';
   $$('[data-nav]').forEach(function(a){ a.classList.toggle('on', a.getAttribute('data-nav')===S.view); });
 }
@@ -2919,7 +2939,7 @@ function renderTalk(){
     one=list.filter(function(t){ return String(t.id)===String(S.talk.view); })[0];
     if(!one) S.talk.view='';
   }
-  if(one){ body.innerHTML=talkDetailHtml(one); return; }
+  if(one){ body.innerHTML=talkDetailHtml(one); renderCThumbs(one.id); return; }
 
   var liked=likedOf();
   body.innerHTML=list.map(function(t){
@@ -2973,11 +2993,18 @@ function talkDetailHtml(t){
         return '<div class="tk-c'+(talkIsOp(t,c)?' tk-c-op':'')+'"><b>'+esc(c.author||'匿名')+'</b>'+
           (talkIsOp(t,c)?'<span class="tk-op">楼主</span>':'')+
           '<span class="tk-ct">'+esc(talkTime(c.created_at))+'</span>'+
-          '<p>'+esc(c.body||'')+'</p></div>';
+          (String(c.body||'').trim()?'<p>'+esc(c.body)+'</p>':'')+
+          (arrJS(c.images).length?'<div class="tk-imgs tk-cimgs">'+arrJS(c.images).map(function(src,i){
+            return '<img src="'+esc(src)+'" alt="图 '+(i+1)+'" data-tkview="'+esc(src)+'" loading="lazy">';
+          }).join('')+'</div>':'')+
+          '</div>';
       }).join(''):'<div class="tk-c tk-none">还没有人评论，来当第一个</div>')+
       (isLogin()
-        ?'<div class="tk-form"><textarea class="ta" rows="2" data-cin="'+esc(t.id)+'" placeholder="说点什么…"></textarea>'+
-          '<button type="button" class="btn btn-acc btn-sm" data-send="'+esc(t.id)+'">发送</button></div>'
+        ?'<div class="tk-cform"><textarea class="ta" rows="2" data-cin="'+esc(t.id)+'" placeholder="说点什么…（文字或图片，都可以）"></textarea>'+
+          '<div class="tk-cbar"><button type="button" class="tkc-add" data-cadd="'+esc(t.id)+'">＋ 图</button>'+
+          '<span class="tkc-n" data-cn="'+esc(t.id)+'"></span>'+
+          '<button type="button" class="btn btn-acc btn-sm" data-send="'+esc(t.id)+'">发送</button></div>'+
+          '<div class="tkc-th" data-cth="'+esc(t.id)+'"></div></div>'
         :'<div class="tk-c tk-none">登录后可以评论</div>')+
     '</section>';
   return h;
@@ -3187,24 +3214,54 @@ function toggleLike(id){
     if(r.error) toast(r.error.message);
   }).catch(function(){});
 }
+/* 评论草稿里的图（按帖子 id 分开存，换帖不串） */
+function cImgs(id){
+  if(!S.talkCImg) S.talkCImg={};
+  return S.talkCImg[String(id)]||[];
+}
+function setCImgs(id,arr){
+  if(!S.talkCImg) S.talkCImg={};
+  S.talkCImg[String(id)]=arr||[];
+}
+function renderCThumbs(id){
+  id=String(id);
+  var box=document.querySelector('[data-cth="'+id+'"]');
+  var arr=cImgs(id);
+  if(box) box.innerHTML=arr.map(function(src,i){
+    return '<div class="thumb"><img src="'+esc(src)+'" alt="待发布"><button type="button" data-crm="'+i+'">×</button></div>';
+  }).join('');
+  var n=document.querySelector('[data-cn="'+id+'"]');
+  if(n) n.textContent=arr.length?('已加 '+arr.length+' 张'):'';
+}
 function sendComment(id){
   if(!isLogin()){ toast('登录后才能评论'); return; }
   var box=document.querySelector('[data-cin="'+id+'"]');
   var txt=box?(box.value||'').trim():'';
-  if(!txt){ toast('先写点什么'); return; }
+  var imgs=cImgs(id).filter(Boolean).slice(0,6);
+  if(!txt && !imgs.length){ toast('先写点什么，或者加张图'); return; }
   var uid=(S.me&&S.me.id)||'';
   var author=(S.me&&S.me.email)?String(S.me.email).split('@')[0]:'站长';
   if(S.cfg.mode!=='supabase'){
     var c=talkCLS();
+    if(!c.length && (S.talk.cmts||[]).length) c=(S.talk.cmts||[]).slice();  /* 本地模式：别把已经显示出来的评论冲掉 */
     c.push({ id:'c'+Date.now()+Math.random().toString(36).slice(2,5), talk_id:id, body:txt, author:author, uid:uid,
-      created_at:new Date().toISOString() });
-    talkCLSSet(c); S.talk.cmts=c; S.talk.open[id]=1; renderTalk(); return;
+      images:imgs, created_at:new Date().toISOString() });
+    talkCLSSet(c); S.talk.cmts=c; S.talk.open[id]=1; setCImgs(id,[]); renderTalk(); return;
   }
-  sb().from('cp_talk_c').insert([{ talk_id:id, body:txt, author:author, uid:uid||null }]).select()
+  function after(r, noImg){
+    if(r.error){ toast('评论失败：'+r.error.message); return; }
+    S.talk.cmts=(S.talk.cmts||[]).concat(r.data||[]);
+    S.talk.open[id]=1; setCImgs(id,[]); renderTalk();
+    if(noImg) toast('评论已发，但图没存上：数据库还缺 images 列');
+  }
+  sb().from('cp_talk_c').insert([{ talk_id:id, body:txt, author:author, uid:uid||null, images:imgs }]).select()
     .then(function(r){
-      if(r.error){ toast('评论失败：'+r.error.message); return; }
-      S.talk.cmts=(S.talk.cmts||[]).concat(r.data||[]);
-      S.talk.open[id]=1; renderTalk();
+      /* 表里还没加 images 列时，先保证文字发得出去，别整条失败 */
+      if(r.error && /images/i.test(String(r.error.message||''))){
+        return sb().from('cp_talk_c').insert([{ talk_id:id, body:txt, author:author, uid:uid||null }]).select()
+          .then(function(r2){ after(r2,true); });
+      }
+      after(r,false);
     }).catch(function(err){ toast(err.message); });
 }
 function mcolCount(){var w=window.innerWidth;return w>=1180?4:(w>=900?3:2);}
@@ -3743,6 +3800,29 @@ function lbStep(d){
   var n=S.lb.list.length; if(n<2) return;
   S.lb.i=(S.lb.i+d+n)%n; paintLB();
 }
+/* 保存当前大图：能直接抓成文件就下载，跨域不给读就退回新标签页（长按/右键另存） */
+function saveLB(){
+  var src=S.lb.list[S.lb.i]; if(!src) return;
+  var nm=String(src).split('?')[0].split('/').pop()||'image.jpg';
+  nm=nm.replace(/[^\w.\-]/g,'');
+  if(nm.indexOf('.')<0) nm+='.jpg';
+  toast('正在取图…');
+  fetch(src,{ mode:'cors', cache:'force-cache' }).then(function(r){
+    if(!r.ok) throw new Error('http '+r.status);
+    return r.blob();
+  }).then(function(b){
+    var u=URL.createObjectURL(b), a=document.createElement('a');
+    a.href=u; a.download=nm; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ try{ URL.revokeObjectURL(u); }catch(e){} },5000);
+    toast('已保存');
+  }).catch(function(){
+    try{
+      var w=window.open(src,'_blank');
+      if(!w) { toast('浏览器挡了新窗口，右键图片另存为即可'); return; }
+      toast('已在新标签打开，长按或右键保存');
+    }catch(e){ toast('右键图片另存为即可'); }
+  });
+}
 
 function openModal(){ $('#modal').classList.add('on'); $('#ov').classList.add('on'); document.body.classList.add('locked'); }
 function closeModal(){
@@ -3857,8 +3937,10 @@ var SQL_TEXT=[
 '  body text,',
 '  author text,',
 '  uid text,',
+"  images jsonb not null default '[]'::jsonb,",
 '  created_at timestamptz default now()',
 ');',
+"alter table cp_talk_c add column if not exists images jsonb not null default '[]'::jsonb;",
 'alter table cp_talk_c enable row level security;',
 '-- 访客账号 id 是 text（u + 十六进制），不是 uuid，这里一并修正',
 'alter table cp_talk   alter column uid type text using uid::text;',
@@ -3922,6 +4004,11 @@ function parseHash(){
   h=h.split('?')[0];
   if(VIEWS.indexOf(h)<0) h='home';
   return h;
+}
+var K_SCROLL='cp_scroll_v1';
+function scrollMemRead(){ try{ return JSON.parse(localStorage.getItem(K_SCROLL)||'null'); }catch(e){ return null; } }
+function scrollMemWrite(){
+  try{ localStorage.setItem(K_SCROLL, JSON.stringify({ v:S.view, y:Math.round(window.pageYOffset||0) })); }catch(e){}
 }
 function route(){
   S.view=parseHash();
@@ -4154,6 +4241,37 @@ function bind(){
   });
   $('#tkBody').addEventListener('click',function(e){
     if(e.target.closest('#tkNew2')){ openTalkNew(); return; }
+    /* 帖子/评论里的图：点开可以看大图、也能保存 */
+    var timg=e.target.closest('img[data-tkview]');
+    if(timg){
+      var holder=timg.parentNode;
+      var set=Array.prototype.slice.call(holder.querySelectorAll('img[data-tkview]')).map(function(im){
+        return im.getAttribute('data-tkview');
+      });
+      openLB(set, Math.max(0, set.indexOf(timg.getAttribute('data-tkview'))));
+      return;
+    }
+    /* 评论加图 */
+    var cadd=e.target.closest('[data-cadd]');
+    if(cadd){
+      var cid=cadd.getAttribute('data-cadd');
+      if(cImgs(cid).length>=6){ toast('评论最多配 6 张图'); return; }
+      pickImages(function(urls){
+        setCImgs(cid, cImgs(cid).concat(urls).slice(0,6));
+        renderCThumbs(cid);
+      });
+      return;
+    }
+    var crm=e.target.closest('[data-crm]');
+    if(crm){
+      var th=crm.closest('[data-cth]');
+      if(th){
+        var tid=th.getAttribute('data-cth'), arr=cImgs(tid).slice();
+        arr.splice(+crm.getAttribute('data-crm'),1);
+        setCImgs(tid,arr); renderCThumbs(tid);
+      }
+      return;
+    }
     if(e.target.closest('[data-act="tkReload"]')){ S.talk.list=null; loadTalk().then(renderTalk); return; }
     var lk=e.target.closest('[data-like]');
     if(lk){ toggleLike(lk.getAttribute('data-like')); return; }
@@ -4244,6 +4362,7 @@ function bind(){
   });
 
   $('#lbX').addEventListener('click',closeLB);
+  var lbDlEl=$('#lbDl'); if(lbDlEl) lbDlEl.addEventListener('click',saveLB);
   $('#lb').addEventListener('click',function(e){ if(e.target.id==='lb') closeLB(); });
   $('#lbPrev').addEventListener('click',function(){ lbStep(-1); });
   $('#lbNext').addEventListener('click',function(){ lbStep(1); });
@@ -5066,6 +5185,7 @@ function initVer(){
 }
 
 function boot(){
+  var scrollMem=scrollMemRead();      /* 刷新前停在哪，回来就停在哪 */
   loadCfg();
   try{ S.mode=localStorage.getItem('cp_tl_mode')||'card'; }catch(e){}
   $('#sqlBox').value=SQL_TEXT;
@@ -5095,6 +5215,26 @@ function boot(){
   });
   window.addEventListener('focus',function(){ SYNC.lastAct=Date.now(); syncTick(true); });
   initVer();               /* 部署新版本后，已打开的页面会自动刷新/提示 */
+  /* 回到刷新前的位置：晚一点再补一次，等图片把高度撑开 */
+  var touched=false;
+  if(scrollMem && scrollMem.v===S.view && scrollMem.y>8){
+    var back=function(){
+      if(touched) return;
+      if((window.pageYOffset||0)>20 && !(scrollMem.y>0)) return;
+      window.scrollTo({ top:scrollMem.y, behavior:'auto' });
+    };
+    setTimeout(back,360);
+    setTimeout(function(){ if(!touched && Math.abs((window.pageYOffset||0)-scrollMem.y)>40) back(); },900);
+    window.addEventListener('wheel',function(){ touched=true; },{passive:true,once:true});
+    window.addEventListener('touchstart',function(){ touched=true; },{passive:true,once:true});
+    window.addEventListener('keydown',function(e){ if(/Arrow|Page|Space|Home|End/.test(e.key||'')) touched=true; },{passive:true});
+  }
+  var sT=null;
+  window.addEventListener('scroll',function(){
+    if(sT) return;
+    sT=setTimeout(function(){ sT=null; if(!document.body.classList.contains('intro-on')) scrollMemWrite(); },600);
+  },{passive:true});
+  window.addEventListener('pagehide',scrollMemWrite);
 }
 boot();
 </script>
@@ -5509,6 +5649,7 @@ boot();
 <style id="intro-css">
 /* ===== 开场：唤醒 → 掌机 → 一起走过那条路 ===== */
 body.intro-on{overflow:hidden!important}
+.skip-intro .intro{display:none}
 .intro{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;
   background:radial-gradient(120% 90% at 50% 44%,#272043 0%,#16121F 56%,#07060C 100%);
   color:#EDE6D8;font-family:var(--px,'monospace');overflow:hidden;transition:opacity .8s;
@@ -7558,7 +7699,12 @@ function drawBoy(x,y,C,f){
     var hud=$('inTopTxt'); if(hud) hud.textContent='WALK';
     requestAnimationFrame(loop);
   }
+  function markIntroDone(){
+    try{ localStorage.setItem('cp_intro_done','1'); }catch(e){}
+    try{ document.documentElement.classList.add('skip-intro'); }catch(e){}
+  }
   function goHome(fast){
+    markIntroDone();
     document.removeEventListener('pointerdown',wakeTap,true);
     document.removeEventListener('click',wakeTap,true);
     intro.classList.add('done');
@@ -7568,6 +7714,7 @@ function drawBoy(x,y,C,f){
   }
   function finishSequence(){
     if(ended) return; ended=true;
+    markIntroDone();
     var g=$('inGlow'); if(g) g.classList.add('big');
     var f=$('inFlash');
     beep(1040,0.5,0.05);
@@ -7586,6 +7733,7 @@ function drawBoy(x,y,C,f){
   /* ---------- 重新开启：回到序章开头 ---------- */
   function replay(){
     if(document.body.classList.contains('intro-on')) return;
+    try{ document.documentElement.classList.remove('skip-intro'); }catch(e){}
     if(raf){ cancelAnimationFrame(raf); raf=null; }
     if(typeTimer){ clearInterval(typeTimer); typeTimer=null; }
     musicStop(); if(audioEl){ audioEl.pause(); try{ audioEl.currentTime=0; }catch(e){} }
@@ -8429,11 +8577,21 @@ function drawBoy(x,y,C,f){
   })();
 
   try{ aboutLoad(); }catch(e){}
-  document.body.classList.add('intro-on');
-  intro.style.display='';
-  syncOrient();
-  draw();
-  setTimeout(openChap,480);
+  /* 已经进过站（进过序章/点过跳过）的人：刷新只在当前页面，不再重播序章 */
+  var introSeen=false;
+  try{ introSeen=localStorage.getItem('cp_intro_done')==='1'; }catch(e){}
+  if(introSeen){
+    intro.style.display='none';
+    intro.classList.add('done');
+    document.body.classList.remove('intro-on');
+    try{ if(window.CP_BGM && !muted) window.CP_BGM.showIdle(); }catch(e){}
+  }else{
+    document.body.classList.add('intro-on');
+    intro.style.display='';
+    syncOrient();
+    draw();
+    setTimeout(openChap,480);
+  }
 
   window.CP_INTRO={ openItems:openItems, goHome:goHome, start:startRun, jump:jump,
     collect:function(id){ addItem(id); setCount(); return owned.slice(); },
