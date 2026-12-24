@@ -1511,7 +1511,7 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
 
 <nav class="tabbar" id="tabbar">
   <a href="#/" data-nav="home">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/></svg><span>入口</span>
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/></svg><span>首页</span>
   </a>
   <a href="#/timeline" data-nav="timeline">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>时间线</span>
@@ -1586,8 +1586,7 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
     </div>
 
     <div class="fgroup">
-      <label>地点音频（每走到一处自动播一段）</label>
-      <p class="fnote">按城市填音频地址，或点 ↑ 直接上传。别的音乐、音效不受影响，走到下一个地方会自动接上。</p>
+      <label>地点音频</label>
       <div id="stopRows"></div>
       <input type="file" id="stopFile" accept="audio/*,.mp3,.m4a,.ogg,.wav,.aac,.flac" hidden>
     </div>
@@ -2401,7 +2400,7 @@ function renderChrome(){
   var local=S.cfg.mode==='local';
   $('#modePill').classList.toggle('local',local);
   $('#modeTxt').textContent=local?'本地':'已连接';
-  var names={home:'入口',timeline:'时间线',posts:'推文库',materials:'物料馆',talk:'讨论室'};
+  var names={home:'首页',timeline:'时间线',posts:'推文库',materials:'物料馆',talk:'讨论室'};
   document.title='宇子丞说档案馆';
   $$('[data-nav]').forEach(function(a){ a.classList.toggle('on', a.getAttribute('data-nav')===S.view); });
 }
@@ -2525,12 +2524,12 @@ function renderTimelineAxis(list){
   return h+'</div>';
 }
 
-var PREOF={ st:'状态', end:'结局', ch:'章节', car:'车' };
+var PREOF={ st:'状态', end:'结局', ch:'章节', car:'🚗' };
 var PMETA=[
   {k:'st',  lb:'更新状态', pre:'状态'},
   {k:'end', lb:'结局',     pre:'结局'},
   {k:'ch',  lb:'章节',     pre:'章节'},
-  {k:'car', lb:'车',       pre:'车'}
+  {k:'car', lb:'🚗',       pre:'🚗'}
 ];
 var PFDEF=[
   {k:'plat', lb:'平台'},
@@ -2538,7 +2537,7 @@ var PFDEF=[
   {k:'st',   lb:'更新状态', pre:'状态'},
   {k:'end',  lb:'结局',    pre:'结局'},
   {k:'ch',   lb:'章节',    pre:'章节'},
-  {k:'car',  lb:'车',      pre:'车'}
+  {k:'car',  lb:'🚗',      pre:'🚗'}
 ];
 /* 标签候选：数据里已有的全部标签 + 这份预设（想加就改这一行） */
 var POST_TAGS=['甜文','虐文','日常','校园','AU','现实向','综艺','短篇','长篇','番外','治愈','破镜重圆','双向奔赴','无差'];
@@ -2546,7 +2545,7 @@ var ST_LIST=['已完结','未完结','断更'];
 var END_LIST=['he','be','oe','未完结'];
 var CAR_LIST=['√','×'];
 var CH_LIST=['一发完','多篇章'];
-var META_PRE={'状态':1,'结局':1,'车':1,'章节':1};
+var META_PRE={'状态':1,'结局':1,'🚗':1,'章节':1};
 function tagKV(t){
   t=String(t||'').trim(); if(!t) return null;
   var i=t.indexOf(':'); if(i<0) i=t.indexOf('：');
@@ -2598,9 +2597,9 @@ function poPager(pages){
   return h;
 }
 function carCell(m){
-  var v=(m&&m['车'])||[];
-  if(v.indexOf('√')>=0 || v.indexOf('🚗')>=0) return '<span class="libcar" title="有车">🚗</span>';
-  return '<span class="libdia">—</span>';
+  var v=(m&&m['🚗'])||[];
+  if(v.indexOf('√')>=0 || v.indexOf('🚗')>=0) return '<span class="libcar" title="有车">√</span>';
+  return '<span class="libdia">×</span>';
 }
 function renderPosts(){
   var all=S.data.posts||[];
@@ -2661,7 +2660,7 @@ function renderPosts(){
   }
 
   var th='<tr><th class="ci">#</th><th class="cw">文名</th><th>作者</th><th>平台</th>'+
-    '<th class="cw">标签</th><th>更新状态</th><th>章节</th><th>结局</th><th class="ccar">车</th><th>链接</th>'+
+    '<th class="cw">标签</th><th>更新状态</th><th>章节</th><th>结局</th><th class="ccar">🚗</th><th>链接</th>'+
     (meIsAdmin()?'<th class="cact">操作</th>':'')+'</tr>';
   var tb=page.map(function(p,i){
     var pls=postPlats(p), lks=postLinkObjs(p), m=postMeta(p);
@@ -3424,7 +3423,7 @@ function openEdit(kind,id){
     var mm=item?postMeta(item):{};
     var stv=(mm['状态']&&mm['状态'][0])||'未完结';
     var env=(mm['结局']&&mm['结局'][0])||'未完结';
-    var carv=(mm['车']&&mm['车'][0])||'×';
+    var carv=(mm['🚗']&&mm['🚗'][0])||'×';
     var chv=mm['章节']||[];
     var chKind=(chv.indexOf('多篇章')>=0)?'多篇章':'一发完';
     var chNum='';
@@ -3453,7 +3452,7 @@ function openEdit(kind,id){
         '<button class="btn btn-g btn-sm" type="button" id="fPlatAdd">＋ 添加</button></div></div>'+
       '<div class="row2">'+
         '<div><label class="fl">作者</label><input class="inp" id="fAuthor" placeholder="笔名 / ID" value="'+esc(item?item.author||'':'')+'"></div>'+
-        '<div><label class="fl">车</label>'+sel('fCar',CAR_LIST,carv)+'</div></div>'+
+        '<div><label class="fl">🚗</label>'+sel('fCar',CAR_LIST,carv)+'</div></div>'+
       '<div><label class="fl">文名</label><input class="inp" id="fTitle" placeholder="文的标题" value="'+esc(item?item.title:'')+'"></div>'+
       '<div><label class="fl">标签（可多选 · 拖动调序 · 点 × 删掉这项）</label><div class="libf-o pochips" id="fTagsPick">'+pickD(tagList(),curT)+'</div>'+
         '<div class="chipadd"><input class="inp" id="fTagNew" placeholder="加一个新标签" maxlength="12">'+
@@ -3617,7 +3616,7 @@ function collectForm(kind){
     var pairs=(S.poDraft.links||[]).filter(function(l){ return l&&String(l.url||'').trim(); })
       .map(function(l){ return (String(l.label||'').trim()||'链接')+'|'+String(l.url||'').trim(); });
     var chSel=$('#fCh').value;
-    tgs=tgs.concat(['状态:'+$('#fSt').value, '结局:'+$('#fEnd').value, '车:'+$('#fCar').value]);
+    tgs=tgs.concat(['状态:'+$('#fSt').value, '结局:'+$('#fEnd').value, '🚗:'+$('#fCar').value]);
     if(chSel==='多篇章'){
       tgs.push('章节:多篇章');
       var cn=parseInt($('#fChNum').value||'0',10);
