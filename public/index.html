@@ -5886,9 +5886,11 @@ body.intro-on{overflow:hidden!important}
   text-shadow:2px 2px 0 var(--cnc)}
 .in-card .cd{font-size:6px;letter-spacing:.1em;color:#F0B429;padding:1px 10px 0;line-height:1.6;opacity:.9}
 .in-card .cs{font-size:6.5px;letter-spacing:.06em;color:#A79EC4;padding:0 10px 6px;line-height:1.6}
-.in-card .ck{display:none;background:var(--gold);color:#241A06;font-size:6px;letter-spacing:.16em;
-  padding:2px 0 2px;margin-top:1px}
-.in-card.wait .ck{display:block;animation:inBlink 1.3s steps(1) infinite}
+.in-card .ck{display:none;background:var(--gold);color:#241A06;font-size:6.5px;letter-spacing:.12em;
+  padding:3px 0 3px;margin-top:1px;text-indent:.12em}
+/* 这一条要一直看得见（只做明暗呼吸，不做整块闪烁消失） */
+.in-card.wait .ck{display:block;animation:ckPulse 1.15s ease-in-out infinite}
+@keyframes ckPulse{0%,100%{background:var(--gold);color:#241A06}50%{background:#FFDE9A;color:#3A2606}}
 
 /* 对话气泡（单条队列） */
 .in-bub{position:absolute;z-index:6;max-width:74%;padding:5px 9px 7px;left:11%;bottom:31%;
@@ -6347,7 +6349,7 @@ body:has(#bgmBar[hidden]) #toTop{bottom:16px}
 
         <div class="in-sgate" id="inSoundGate">
           <div class="st">SOUND · 声音</div>
-          <div class="sm">前面似乎还有什么声音，听起来竟有些似曾相识，好像已经在记忆中出现过无数次了。</div>
+          <div class="sm">前面似乎还有什么声音，听起来竟有些似曾相识，就好像在记忆中出现过无数次那样熟悉。</div>
           <div class="sk">▼ 点一下继续</div>
         </div>
 
@@ -6449,10 +6451,10 @@ body:has(#bgmBar[hidden]) #toTop{bottom:16px}
            B:'#25407A',c:'#8CC3E8',C:'#4E86C4',y:'#F0B429',o:'#F2922C',p:'#F5B3C1',
            n:'#9A6B44',e:'#5E8F52',d:'#2A2333'};
   var ITEMS=[
-    {id:'sweater',name:'一件黑色毛衣',city:'昆明',line:'看上去有些眼熟，印象里似乎有谁穿过了...',
+    {id:'sweater',name:'一件黑色毛衣',city:'昆明',line:'印象里似乎是被谁穿过的...',
      s:['............','...GGGGGG...','..kkkkkkkk..','.kkkkkkkkkk.','kkkkkkkkkkkk','kkkkkkkkkkkk',
         'kk.kkkkkk.kk','kk.kkkkkk.kk','kk.kkkkkk.kk','GG.kkkkkk.GG','...kkkkkk...','............']},
-    {id:'uniform',name:'两件校服',city:'清迈',line:'胸前还挂着校牌，上面写着王安宇和范丞丞。再次穿上校服，记忆里我的同桌似乎也是你。',
+    {id:'uniform',name:'两件校服',city:'清迈',line:'上面还挂着校牌，上面写着王安宇和范丞丞。再次穿上校服，记忆里我的同桌是你吗…?',
      s:['............','...G....G...','..GGw..wGG..','..wwwGGwww..','.wwwwGGwwww.','wwwwwwwwwwww',
         'ww.wwwwww.ww','...wwkwww...','...wwkwww...','...wwwwww...','...wwwwww...','............']},
     {id:'camera',name:'一部相机',city:'九寨沟',line:'转…转…咔嚓！',
@@ -7303,7 +7305,7 @@ function drawBoy(x,y,C,f){
     {city:'春晚',date:'2026年初',sub:'这个情人节过的真不错。',deco:'stage',items:['pony']},
     {city:'桂林',date:'2025年11月',sub:'在烟花中许下幸福健康的愿望。',deco:'karst',fx:'fire'},
     {city:'意大利',date:'2025年10月',sub:'所以以后什么事都得听他的了。',deco:'tower',items:['clover']},
-    {city:'齐齐哈尔',date:'2025年9月',sub:'“当然了！”“牛——！”',deco:'kang',fx:'talk1'},
+    {city:'齐齐哈尔',date:'2025年9月',sub:'“当然了！”“牛————！”',deco:'kang',fx:'talk1'},
     {city:'林芝',date:'2025年7月',sub:'“老公！”',deco:'peach',items:['garlic']},
     {city:'陵水',date:'2024年11月',sub:'委屈你哄哄我就好了。',deco:'fence',items:['disc']},
     {city:'宁波',date:'2023年末',sub:'这次我们也是竹马。',deco:'door',items:['diary'],items2:['letter'],fx:'talk2'},
@@ -7352,6 +7354,9 @@ function drawBoy(x,y,C,f){
     return s;
   });
 
+  /* 哈尔滨那口箱子往右挪一点：让它排在两句气泡后面，而不是压在气泡身上 */
+  (function(){ var FIN=STOPS[STOPS.length-1]; if(FIN.boxes&&FIN.boxes[0]) FIN.boxes[0].dx=56; })();
+
   var pair={x:12,jy:0,jv:0,air:false}, curStop=null;
   var camX=0, tick=0, started=false, ended=false, paused=false, keys={l:false,r:false,j:false};
   var snow=[], sparks=[], dust=[], rockets=[], shocks=[], snowOn=false, lightOn=false, flash=0, fireOn=false;
@@ -7381,7 +7386,7 @@ function drawBoy(x,y,C,f){
       var n=0; if(typeof bgmList==='function') n=bgmList().length;
       if(!n) return;
       var i=n>1?1:0;
-      if(window.CP_BGM && window.CP_BGM.introStart) window.CP_BGM.introStart(i,0.15);
+      if(window.CP_BGM && window.CP_BGM.introStart) window.CP_BGM.introStart(i,0.42);
     }catch(e){}
   }
   /* 等音乐真的开始放了，再冒提示（最多等 ~4 秒） */
@@ -7408,13 +7413,13 @@ function drawBoy(x,y,C,f){
   var cardHold=false, cardTimers=[], finalGate=false;
   function onEnter(s){
     var first=!s.seen;
+    window.__oe=(window.__oe||[]); window.__oe.push(s.city+'|first='+first);
     s.seen=true;
     /* 到站就播这个地点的一段音频（和 BGM、音效并行，互不打断）。
        哈尔滨例外：那一段要等到「丞哥，你听。」之后才放 */
     if(!muted && s.fx!=='final'){ try{ stopAudioPlay(s.city); }catch(e){} }
-    /* 哈尔滨第一次：地点框要等提示框点掉、再往前走才亮，这里先不弹 */
-    var finalFirst=(s.fx==='final' && first);
-    if(!finalFirst) showCard(s,first);
+    /* 哈尔滨的地点框由 showFinalCard 单独弹（要等提示门点掉、再往前走才亮），这里一律不弹 */
+    if(s.fx!=='final') showCard(s,first);
     var lines=[];
     if(s.fx==='fire'){
       fireShow();
@@ -7427,19 +7432,19 @@ function drawBoy(x,y,C,f){
       lines.push(['王安宇','外婆做的饭很好吃，下次有机会你也来尝一尝，好不好？',first]);
     }
     if(s.fx==='final'){
-      if(!s.done){
-        s.done=true;
-        startFinalStop();          /* 从新疆踏进哈尔滨：第二首渐弱→提示框→地点框→气泡… */
-        return;
-      }else{
-        /* 同一局里再走回哈尔滨：不重设场景、不弹提示门，气泡自动过 */
-        lines.push(['范丞丞','安宇，下雪了。这里好像是……',false],['王安宇','丞哥，你听。',false]);
-      }
+      /* 哈尔滨这一整段只由一条链驱动：
+         踏入 → startFinalStop（渐弱+提示门）→ afterFinalGate → showFinalCard（地点框）
+         → sayFinalLines（两句气泡）→ 地点音频 → 第一首+出现箱子。
+         所以这里一律 return，绝不在这里再吐一份地点框或气泡（否则就是「出现两次」） */
+      s.done=true;
+      if(!s.carded) startFinalStop();
+      return;
     }
     if(!lines.length) return;
     /* 地点卡先亮相；首次要玩家点一下才继续，之后才轮到气泡 */
     cardHold=true;                        /* 卡在时先站住，别把景色冲过去 */
     var pushLines=function(){
+      window.__pl=(window.__pl||0)+1;
       cardHold=false;
       for(var i=0;i<lines.length;i++) say(lines[i][0],lines[i][1],0,lines[i][2]);
     };
@@ -7459,10 +7464,14 @@ function drawBoy(x,y,C,f){
       if(pair.x>worldEnd()) pair.x=worldEnd();
       if(!pair.air&&tick%10===0) dust.push({x:pair.x+2,y:G-1,life:15});
     }
-    if(finalAwaitWalk && pair.x>STOPS[STOPS.length-1].x+6){ finalAwaitWalk=false; showFinalCard(); }
+    /* 刚踏进哈尔滨（新疆还剩半个身子、哈尔滨的景刚从右边进来）：第二首渐弱 → 弹提示门 */
+    var LST=STOPS[STOPS.length-1];
+    if(started&&!finalStarted&&!LST.done&&pair.x>LST.x-92){
+      LST.done=true; curStop=LST; startFinalStop();
+    }
     if(finalGate){
-      var L=STOPS[STOPS.length-1];
-      if(pair.x>L.x+26) pair.x=L.x+26;       /* 箱子没开完不许冲过关卡 */
+      var LF=STOPS[STOPS.length-1];
+      if(pair.x>LF.x+48) pair.x=LF.x+48;     /* 箱子没开完不许冲过关卡 */
     }
     if(pair.air){ pair.jy+=pair.jv; pair.jv-=GRAV; if(pair.jy<=0){ pair.jy=0; pair.jv=0; pair.air=false; } }
     camX+=(camTarget()-camX)*0.13;
@@ -7476,6 +7485,7 @@ function drawBoy(x,y,C,f){
     if(!pair.air) jumpOpened=false;
     for(var i=0;i<STOPS.length;i++){
       var st=STOPS[i]; if(!st.boxes) continue;
+      if(st.fx==='final' && !finalBoxShow) continue;   /* 哈尔滨的箱子等气泡走完才出现 */
       for(var b=0;b<st.boxes.length;b++){
         var B=st.boxes[b]; if(B.opened) continue;
         var bxx=st.x+B.dx, byy=G-76;
@@ -7525,7 +7535,7 @@ function drawBoy(x,y,C,f){
       f.x+=Math.sin((tick+f.drift)/30)*0.2;
       if(f.y>G+3){ f.y=-2; f.x=Math.random()*W; } } }
 
-    if(lightOn&&!ended&&pair.x>STOPS[STOPS.length-1].x+54) finishSequence();
+    if(lightOn&&!ended&&pair.x>STOPS[STOPS.length-1].x+84) finishSequence();   /* 开完箱子再往光里走一小段 */
   }
 
   /* ---------- 地名卡 ---------- */
@@ -7732,8 +7742,10 @@ function drawBoy(x,y,C,f){
   function onKey(e,down){
     if(!started||ended||paused) return;
     var k=e.code||e.key;
-    /* 键盘党也能点掉提示框 / 地名卡（这两样本来就挡着走路） */
-    if(down){
+    /* 键盘党也能点掉提示框 / 地名卡（这两样本来就挡着走路）。
+       只认空格 / 回车：方向键 / WASD 是走路的，不许把地名卡点掉，
+       否则一路按着右键就根本看不到卡 */
+    if(down&&(k==='Space'||k===' '||k==='Enter'||k==='NumpadEnter')){
       if(gateOn){ closeSoundGate(); e.preventDefault(); return; }
       if(cardAdvance()){ e.preventDefault(); return; }
     }
@@ -7810,6 +7822,7 @@ function drawBoy(x,y,C,f){
     closeChap();
   }
   document.addEventListener('pointerdown',chapTap,true);
+  window.addEventListener('error',function(e){ window.__err=(window.__err||[]); window.__err.push(String(e.message)); });
 
   /* ---------- 声音提示门（第一次到哈尔滨，必须点掉） ---------- */
   var gateEl=$('inSoundGate'), gateOn=false, gateUsed=false;
@@ -7838,14 +7851,17 @@ function drawBoy(x,y,C,f){
     else go();
   }
   function afterFinalGate(){
-    hardHold=false; finalAwaitWalk=true;  /* 放开，往前走几步就亮地点框 */
+    hardHold=false;
+    showFinalCard();          /* 提示门一点掉，地点框立刻跟上，不用再往前挪 */
   }
+  var finalBoxShow=false;     /* 箱子要等两句气泡 + 地点音频走完才出现 */
   function showFinalCard(){
     var L=STOPS[STOPS.length-1];
+    L.carded=true; L.seen=true;          /* 这一段已经走过：以后再进来什么都不放 */
     snowOn=true; lightOn=true;
     var gl=$('inGlow'); if(gl) gl.classList.add('on');
-    finalGate=!!(L.boxes&&L.boxes.length);        /* 先把顶箱里的东西拿到手，再走向光柱 */
-    var hud=$('inTopTxt'); if(hud) hud.textContent=finalGate?'↑ JUMP':'SNOW';
+    finalGate=false;                    /* 箱子还没出现，先不设关卡（出现后再设，见 onFinalStopAudioEnd） */
+    var hud=$('inTopTxt'); if(hud) hud.textContent='SNOW';
     if(!snow.length){ for(var i=0;i<70;i++) snow.push({x:Math.random()*W,y:Math.random()*G,s:0.26+Math.random()*0.62,drift:Math.random()*6.28,sz:Math.random()<0.25?2:1}); }
     showCard(L,true);
     cardAfter=function(){ sayFinalLines(); };
@@ -7863,6 +7879,17 @@ function drawBoy(x,y,C,f){
   function onFinalStopAudioEnd(){
     startFinalMusic();                              /* 接着放第一首，同时亮出「跟着光…」 */
     bubRelease();                                   /* 这时候「丞哥，你听。」可以点掉 */
+    /* 两句气泡走完了，那口箱子才出现在右边（排在气泡之后） */
+    if(!finalBoxShow){
+      finalBoxShow=true;
+      var L=STOPS[STOPS.length-1];
+      finalGate=!!(L.boxes&&L.boxes.length);
+      var hud=$('inTopTxt'); if(hud) hud.textContent=finalGate?'↑ JUMP':'SNOW';
+      if(L.boxes&&L.boxes[0]){
+        try{ burst(L.x+L.boxes[0].dx+11,G-66,'#F0B429'); }catch(e){}
+        try{ beep(760,0.05,0.04); }catch(e){}
+      }
+    }
   }
 
   var wakeArmed=false, tapEl=$('inTap'), wakeBusy=false;
@@ -7988,13 +8015,14 @@ function drawBoy(x,y,C,f){
     snowOn=false; lightOn=false; flash=0; fireOn=false;
     popOn=false; popBusy=false; popQ=[]; popTick=0; jumpOpened=false;
     bubQ=[]; bubBusy=false; bubHold=false; bubWaiting=false; bubEl.classList.remove('on','wait'); clearTimeout(bubEl._t);
-    STOPS.forEach(function(s){ s.seen=false; s.done=false; if(s.boxes) s.boxes.forEach(function(b){ b.opened=false; }); });
+    STOPS.forEach(function(s){ s.seen=false; s.done=false; s.carded=false; if(s.boxes) s.boxes.forEach(function(b){ b.opened=false; }); });
     curStop=null;
     for(var q2=0;q2<fireTimers.length;q2++) clearTimeout(fireTimers[q2]);
     fireTimers=[];
     cardHold=false; finalGate=false;
     cardWait=false; cardAfter=null; if(cardEl) cardEl.classList.remove('wait');
     bubLocked=false; hardHold=false; finalStarted=false; finalPendingGate=false; finalAwaitWalk=false;
+    finalBoxShow=false; finalAudioFired=false;
     finalAudioFired=false;
     /* 提示门与章节弹窗复位：重玩时哈尔滨还会再弹一次 */
     gateUsed=false; gateOn=false; if(gateEl) gateEl.classList.remove('on');
@@ -8084,6 +8112,12 @@ function drawBoy(x,y,C,f){
   }
   function bootFit(){ fitCanvas(); setTimeout(fitCanvas,90); setTimeout(fitCanvas,300); setTimeout(fitCanvas,620); }
   intro.addEventListener('pointerdown',function(ev){
+    /* 掌机上的方向键 / A·B / 放大键 都只算「操作」，不算「点屏幕」：
+       否则想往右走，手指按一下 ▶ 就把地名卡点掉了，卡根本来不及看。
+       .in-cross 是整块方向键底板（中间和下面是 span 占位，没有 data-k），
+       拇指按偏一点落到空隙上，也会被当成点屏幕——所以整块 .in-keys 都不算 */
+    var tg=ev.target;
+    if(tg&&tg.closest&&tg.closest('[data-k],#inZoom,#btnReplay,#inStart,#inStart2,#inSkip,.in-cross,.in-keys')) return;
     /* 提示门在：这一下只用来关框，不推进别的 */
     if(gateOn){ closeSoundGate(); ev.preventDefault(); ev.stopPropagation(); return; }
     if(chapOpen) return;
@@ -8365,6 +8399,7 @@ function drawBoy(x,y,C,f){
     /* 箱子 */
     for(var si=0;si<STOPS.length;si++){
       var st=STOPS[si]; if(!st.boxes) continue;
+      if(st.fx==='final' && !finalBoxShow) continue;   /* 哈尔滨的箱子等气泡走完才画出来 */
       for(var bi=0;bi<st.boxes.length;bi++){
         var B0=st.boxes[bi]; if(B0.opened) continue;
         var bx=Math.round(st.x+B0.dx-camX);
@@ -8852,7 +8887,9 @@ function drawBoy(x,y,C,f){
     stops:function(){ return STOPS.map(function(s){ return {c:s.city,x:s.x,b:s.boxes,
       n:s.boxes?s.boxes.length:0}; }); },
     state:function(){ return {started:started,ended:ended,x:pair.x,cam:camX,owned:owned.length,pop:popOn,
-      chap:chapOpen,gate:gateOn,gateUsed:gateUsed}; } };
+      chap:chapOpen,gate:gateOn,gateUsed:gateUsed,
+      hold:{card:cardHold,bub:bubHold,hard:hardHold,wait:finalAwaitWalk,cardWait:cardWait,locked:bubLocked},
+      finalGate:finalGate,curName:(curStop?curStop.city:null)}; } };
   window.CP_STOP_AUDIO={ play:stopAudioPlay, stop:stopAudioStop, map:stopAudioMap, el:stopAudioEl };
 })();
 </script>
