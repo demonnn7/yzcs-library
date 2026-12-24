@@ -4926,24 +4926,38 @@ function verIdle(){
   }catch(e){}
   return true;
 }
+function verApply(tag){
+  if(!tag) return;
+  if(!VER.tag){ VER.tag=tag; return; }     /* 第一次只记下来 */
+  if(tag===VER.tag) return;                /* 没变 */
+  VER.tag=tag;
+  if(verIdle()){
+    toast('站点已更新，正在刷新…');
+    setTimeout(function(){ location.reload(); },1200);
+  }else{
+    verBar();
+  }
+}
 function verCheck(){
   if(location.protocol==='file:'||VER.busy||document.hidden) return;
   VER.busy=true;
-  fetch(location.pathname+'?__ver='+Date.now(),{method:'HEAD',cache:'no-store'}).then(function(r){
+  /* 首选 /api/ver：Cloudflare Pages 的 HTML 没有 ETag/Content-Length，只能问这个函数，
+     每次只回几十字节（边缘缓存 60 秒，成本可忽略） */
+  fetch('/api/ver?t='+Date.now(),{cache:'no-store'}).then(function(r){
+    if(!r||!r.ok) throw new Error('no-ver-api');
+    return r.json();
+  }).then(function(d){
     VER.busy=false;
-    if(!r||!r.ok) return;
-    var tag=r.headers.get('etag')||r.headers.get('content-length')||r.headers.get('last-modified');
-    if(!tag) return;
-    if(!VER.tag){ VER.tag=tag; return; }
-    if(tag===VER.tag) return;
-    VER.tag=tag;
-    if(verIdle()){
-      toast('站点已更新，正在刷新…');
-      setTimeout(function(){ location.reload(); },1200);
-    }else{
-      verBar();
-    }
-  }).catch(function(){ VER.busy=false; });
+    verApply(String((d&&d.v)||''));
+  }).catch(function(){
+    /* 没部署 functions/api/ver.js（或换到别的托管）：退回比文件头，能比就比 */
+    fetch(location.pathname+'?__ver='+Date.now(),{method:'HEAD',cache:'no-store'}).then(function(r){
+      VER.busy=false;
+      if(!r||!r.ok) return;
+      var tag=r.headers.get('etag')||r.headers.get('content-length')||r.headers.get('last-modified');
+      verApply(tag||'');
+    }).catch(function(){ VER.busy=false; });
+  });
 }
 function initVer(){
   if(location.protocol==='file:') return;
