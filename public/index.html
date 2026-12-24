@@ -4005,6 +4005,56 @@ function parseHash(){
   if(VIEWS.indexOf(h)<0) h='home';
   return h;
 }
+var K_VS='cp_viewstate_v1';
+/* 把「当前页 + 各页的筛选条件 + 正在看的帖子」存下来，刷新后原样回来 */
+function vsSnap(){
+  return {
+    v:S.view, p:S.p, mode:S.mode, t:Date.now(),
+    tl:{ q:S.tl.q, from:S.tl.from, to:S.tl.to, sort:S.tl.sort, year:S.tl.year, openId:S.tl.openId },
+    po:{ q:S.po.q, plat:S.po.plat, tag:S.po.tag, st:S.po.st, end:S.po.end, car:S.po.car, ch:S.po.ch,
+         author:S.po.author, pg:S.po.pg },
+    ma:{ kind:S.ma.kind, year:S.ma.year, q:S.ma.q, who:S.ma.who },
+    talk:{ q:S.talk.q, view:S.talk.view }
+  };
+}
+function vsSave(){
+  try{ localStorage.setItem(K_VS, JSON.stringify(vsSnap())); }catch(e){}
+}
+function vsLoad(){
+  var o=null;
+  try{ o=JSON.parse(localStorage.getItem(K_VS)||'null'); }catch(e){ o=null; }
+  if(!o) return null;
+  if(o.t && (Date.now()-o.t) > 6*60*60*1000) return null;   /* 六小时前的筛选就别再翻了 */
+  return o;
+}
+function vsApply(o){
+  if(!o) return;
+  if(o.p) S.p=o.p;
+  if(o.mode) S.mode=o.mode;
+  if(o.tl){ ['q','from','to','sort','year','openId'].forEach(function(k){
+    if(o.tl[k]!==undefined && o.tl[k]!==null) S.tl[k]=o.tl[k]; }); }
+  if(o.po){
+    if(o.po.q!==undefined) S.po.q=o.po.q||'';
+    ['plat','tag','st','end','car','ch'].forEach(function(k){
+      S.po[k]=(o.po[k]&&typeof o.po[k]==='object')?o.po[k]:{}; });
+    S.po.author=o.po.author||'';
+    S.po.pg=Math.max(1,parseInt(o.po.pg,10)||1);
+  }
+  if(o.ma){
+    S.ma.kind=o.ma.kind||''; S.ma.year=o.ma.year||''; S.ma.q=o.ma.q||''; S.ma.who=o.ma.who||'omni';
+  }
+  if(o.talk){
+    S.talk.q=o.talk.q||'';
+    if(o.talk.view) S.talk.view=String(o.talk.view);
+  }
+}
+/* 搜索框 / 日期框是手填的，渲染时不会回写，这里补一下 */
+function vsFill(){
+  var set=function(id,v){ var el=$('#'+id); if(el && v!==undefined && v!==null) el.value=v; };
+  set('tlQ',S.tl.q); set('tlFrom',S.tl.from); set('tlTo',S.tl.to);
+  set('poQ',S.po.q); set('maQ',S.ma.q); set('tkQ',S.talk.q);
+}
+
 var K_SCROLL='cp_scroll_v1';
 function scrollMemRead(){ try{ return JSON.parse(localStorage.getItem(K_SCROLL)||'null'); }catch(e){ return null; } }
 function scrollMemWrite(){
@@ -5187,11 +5237,13 @@ function initVer(){
 function boot(){
   var scrollMem=scrollMemRead();      /* 刷新前停在哪，回来就停在哪 */
   loadCfg();
+  try{ vsApply(vsLoad()); }catch(e){}  /* 刷新前的筛选条件、正在看的帖子，原样回来 */
   try{ S.mode=localStorage.getItem('cp_tl_mode')||'card'; }catch(e){}
   $('#sqlBox').value=SQL_TEXT;
   bind();
   fillSettings();
   route();
+  try{ vsFill(); }catch(e){}
   ensureView();
   refreshMe();
   renderTopAct();
@@ -5234,7 +5286,9 @@ function boot(){
     if(sT) return;
     sT=setTimeout(function(){ sT=null; if(!document.body.classList.contains('intro-on')) scrollMemWrite(); },600);
   },{passive:true});
-  window.addEventListener('pagehide',scrollMemWrite);
+  window.addEventListener('pagehide',function(){ scrollMemWrite(); vsSave(); });
+  window.addEventListener('beforeunload',function(){ scrollMemWrite(); vsSave(); });
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) vsSave(); });
 }
 boot();
 </script>
