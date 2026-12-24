@@ -7381,7 +7381,7 @@ function drawBoy(x,y,C,f){
       var n=0; if(typeof bgmList==='function') n=bgmList().length;
       if(!n) return;
       var i=n>1?1:0;
-      if(window.CP_BGM && window.CP_BGM.introStart) window.CP_BGM.introStart(i,0.30);
+      if(window.CP_BGM && window.CP_BGM.introStart) window.CP_BGM.introStart(i,0.15);
     }catch(e){}
   }
   /* 等音乐真的开始放了，再冒提示（最多等 ~4 秒） */
