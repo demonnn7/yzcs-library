@@ -2683,6 +2683,23 @@ function postLinkObjs(p){
   });
 }
 function postLinks(p){ return postLinkObjs(p).map(function(l){ return l.url; }); }
+/* 链接 → 平台名：没写平台、或老数据里存成了「链接」两个字时，按域名认出平台；认不出来的就显示域名本身 */
+var PLAT_HOST=[['weibo.','微博'],['weibo.cn','微博'],['b23.tv','B站'],['bilibili.com','B站'],['bili2233','B站'],
+  ['douyin.com','抖音'],['iesdouyin','抖音'],['xiaohongshu.com','小红书'],['xhslink.com','小红书'],
+  ['lofter.com','LOFTER'],['zhihu.com','知乎'],['mp.weixin','微信'],['weixin.qq.com','微信'],
+  ['ao3.org','AO3'],['archiveofourown','AO3'],['tieba.baidu','贴吧'],['jianshu.com','简书'],['douban.com','豆瓣']];
+function platOfUrl(u){
+  var h=String(u||'').toLowerCase();
+  for(var i=0;i<PLAT_HOST.length;i++){ if(h.indexOf(PLAT_HOST[i][0])>=0) return PLAT_HOST[i][1]; }
+  var m=/^(?:https?:\/\/)?([^\/:?#]+)/.exec(h);
+  return m ? m[1].replace(/^www\./,'') : '';
+}
+/* 取一条链接该显示的名字：平台名优先；「链接」这种占位词一律当没写 */
+function linkLabel(l){
+  var lb=String((l&&l.label)||'').trim();
+  if(lb && lb!=='链接') return lb;
+  return platOfUrl(l&&l.url) || lb || '链接';
+}
 /* 平台 / 标签 的可编辑清单（拖动调序、增删都存这里） */
 var K_PLATS='cp_platlist_v1', K_TAGS='cp_taglist_v1';
 function platList(){
@@ -3174,7 +3191,7 @@ function renderPosts(){
       return v.length?esc(v.join(' / ')):'<span class="libdia">—</span>';
     }
     var linkHtml=lks.length?lks.map(function(o){
-      var nm=o.label||'链接';
+      var nm=linkLabel(o);
       return '<a class="libgo" href="'+esc(o.url)+'" target="_blank" rel="noopener" data-stop="1" title="'+esc(o.url)+'">'+
         '<span class="lgn">'+esc(nm)+'</span></a>';
     }).join(''):'<span class="libdia">—</span>';
@@ -3625,10 +3642,12 @@ function renderPoLinks(){
   var box=$('#fLinks2'); if(!box) return;
   var pls=platList();
   box.innerHTML=(S.poDraft.links||[]).map(function(l,i){
+    var cur=String(l.label||'').trim();
+    if(!cur||cur==='链接') cur=platOfUrl(l.url)||pls[0]||'';   /* 老数据里的「链接」换成认出来的平台名 */
     var opts=pls.map(function(v){
-      return '<option value="'+esc(v)+'"'+(v===l.label?' selected':'')+'>'+esc(v)+'</option>';
+      return '<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(v)+'</option>';
     }).join('');
-    if(l.label && pls.indexOf(l.label)<0) opts='<option value="'+esc(l.label)+'" selected>'+esc(l.label)+'</option>'+opts;
+    if(cur && pls.indexOf(cur)<0) opts='<option value="'+esc(cur)+'" selected>'+esc(cur)+'</option>'+opts;
     return '<div class="linkrow"><select class="sel plsel" data-pl2="'+i+'" data-pk="label">'+opts+'</select>'+
       '<input class="inp" data-pl2="'+i+'" data-pk="url" placeholder="https://" value="'+esc(l.url||'')+'">'+
       '<button type="button" class="btn btn-g btn-sm" data-plrm="'+i+'">×</button></div>';
@@ -4294,7 +4313,11 @@ function collectForm(kind){
     var pls=$$('#fPlats .libchip.on').map(function(b){ return b.getAttribute('data-v'); });
     var tgs=$$('#fTagsPick .libchip.on').map(function(b){ return b.getAttribute('data-v'); });
     var pairs=(S.poDraft.links||[]).filter(function(l){ return l&&String(l.url||'').trim(); })
-      .map(function(l){ return (String(l.label||'').trim()||'链接')+'|'+String(l.url||'').trim(); });
+      .map(function(l){
+        var lb=String(l.label||'').trim();
+        if(!lb||lb==='链接') lb=platOfUrl(l.url);          /* 没选平台就按域名认，别把「链接」写进数据 */
+        return (lb? lb+'|' : '')+String(l.url||'').trim();
+      });
     var chSel=$('#fCh').value;
     tgs=tgs.concat(['状态:'+$('#fSt').value, '结局:'+$('#fEnd').value, '车:'+$('#fCar').value]);
     if(chSel==='多篇章'){
