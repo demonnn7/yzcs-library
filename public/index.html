@@ -113,7 +113,16 @@ a{color:inherit;text-decoration:none}
 .btn-acc{background:linear-gradient(135deg,var(--a),#8E7BE8 55%,var(--b));color:#fff}
 .btn-acc:hover{transform:translateY(-1px);box-shadow:0 14px 30px -16px var(--a)}
 .btn-sm{height:30px;padding:0 11px;font-size:11.5px}
-.btn[hidden]{display:none!important}   /* .btn 自带 display:inline-flex，会把 hidden 属性顶掉，这里兜回来 */
+.btn[hidden]{display:none!important}
+/* 物料排序弹窗：iOS 长按不许弹「存储图像 / 选择文字」。
+   #moScroll 内一律常态关闭；长按开始后再给 body 上锁，连弹窗底下那层卡片都一起关掉 */
+#moScroll,#moScroll *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+body.mo-lock,body.mo-lock *{
+  -webkit-touch-callout:none!important;
+  -webkit-user-select:none!important;
+  user-select:none!important;
+  -webkit-user-drag:none;
+}   /* .btn 自带 display:inline-flex，会把 hidden 属性顶掉，这里兜回来 */
 .sdot{width:6px;height:6px;border-radius:50%;background:#4ED08A;box-shadow:0 0 8px #4ED08A;flex-shrink:0}
 .mode-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;font-size:11px;color:var(--ink2);background:var(--card);border:1px solid var(--line);white-space:nowrap}
 .mode-pill.local .sdot{background:#D8A94E;box-shadow:0 0 8px #D8A94E}
@@ -4262,19 +4271,23 @@ function openMatOrder(){
       tr.style.opacity='.95'; tr.style.cursor='grabbing';
       tr.style.outline='2px solid var(--b)'; tr.style.outlineOffset='-2px';
       Array.prototype.forEach.call(tr.querySelectorAll('td'),function(td){ td.style.backgroundColor='var(--b-glow, rgba(255,142,107,.16))'; });
-      try{ document.body.style.setProperty('-webkit-user-select','none'); }catch(err){}
-      document.body.style.userSelect='none';
+      moUnlock();
+      document.body.classList.add('mo-lock');
       var sc=moSc();
       if(sc){ sc.style.touchAction='none'; if(MD.touch) sc.style.overflow='hidden'; }
       try{ if(navigator.vibrate) navigator.vibrate(12); }catch(err){}
       moTrack();
       if(!MRaf) MRaf=requestAnimationFrame(moAuto);
     }
+    function moUnlock(){
+      try{ document.body.classList.remove('mo-lock'); }catch(err){}
+      try{ document.body.style.removeProperty('-webkit-user-select'); }catch(err){}
+      document.body.style.userSelect='';
+    }
     function moEnd(){
       if(MD&&MD.timer){ clearTimeout(MD.timer); MD.timer=null; }
       moStopAuto();
-      try{ document.body.style.removeProperty('-webkit-user-select'); }catch(err){}
-      document.body.style.userSelect='';
+      moUnlock();
       var sc=moSc(); if(sc){ sc.style.touchAction=''; sc.style.overflow=''; }
       var d=MD; MD=null;
       Array.prototype.forEach.call(body.querySelectorAll('tr'),function(tr){
@@ -4296,23 +4309,25 @@ function openMatOrder(){
       if(e.target.closest('button')) return;
       var tr=e.target.closest('tr[data-moid]'); if(!tr) return;
       MD={tr:tr, id:tr.getAttribute('data-moid'), sy:e.touches[0].clientY, y:e.touches[0].clientY, active:false, timer:null, touch:true};
+      /* 手指一落下就上锁：iOS 的长按菜单是按下约半秒后弹的，等激活（0.4s）再锁就晚了 */
+      try{ document.body.classList.add('mo-lock'); }catch(err){}
       MD.timer=setTimeout(function(){ if(!MD) return; MD.timer=null; moActivate(); },400);
     },{passive:true});
     body.addEventListener('touchmove',function(e){
       if(!MD) return;
       var y=e.touches[0].clientY;
       if(!MD.active){
-        if(Math.abs(y-MD.sy)>8){ clearTimeout(MD.timer); MD.timer=null; MD=null; }   /* 只是想滚列表：让给浏览器 */
+        if(Math.abs(y-MD.sy)>8){ clearTimeout(MD.timer); MD.timer=null; MD=null; moUnlock(); }   /* 只是想滚列表：让给浏览器 */
         return;
       }
       if(e.cancelable) e.preventDefault();     /* 进入拖动后：别再让页面/列表跟着滚 */
       MD.y=y;
       moTrack();
     },{passive:false});
-    body.addEventListener('touchend',function(){ if(MD) moEnd(); });
+    body.addEventListener('touchend',function(){ if(MD) moEnd(); else moUnlock(); });
     body.addEventListener('touchcancel',function(){
       if(MD&&MD.active) moEnd();
-      else if(MD){ clearTimeout(MD.timer); MD.timer=null; MD=null; }
+      else if(MD){ clearTimeout(MD.timer); MD.timer=null; MD=null; moUnlock(); }
     });
     body.addEventListener('contextmenu',function(e){ if(MD) e.preventDefault(); });
     /* ---------- 电脑：pointer ---------- */
@@ -10409,4 +10424,3 @@ function drawBoy(x,y,C,f){
 
 </body>
 </html>
-<!-- （注：内容由AI生成） -->
