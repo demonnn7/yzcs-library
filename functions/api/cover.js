@@ -532,6 +532,7 @@ export async function onRequest(context) {
     }
     if (!cover) {
       const out = { cover: '', platform: 'bilibili', need: 'bili_fail' };
+      if (vid) out.bvid = vid;   /* 前端拿这个号去调 Supabase 里的 cp_bili_cover 兜底 */
       if (debug) {
         out.tried = tried;
         if (raws.length) out.raws = raws;
