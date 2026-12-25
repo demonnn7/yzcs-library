@@ -355,19 +355,23 @@ a{color:inherit;text-decoration:none}
 .macard{display:block;position:relative;border-radius:14px;overflow:hidden;background:var(--card);
   border:1px solid var(--line);transition:.24s var(--ease);cursor:pointer;text-decoration:none;color:inherit}
 .macard:hover{border-color:var(--line2);transform:translateY(-2px)}
-.mabox{position:relative;aspect-ratio:4/3;background:var(--bg2);overflow:hidden}
+.mabox{position:relative;aspect-ratio:3/2;background:var(--bg2);overflow:hidden}
 .mabox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .mabadge{position:absolute;left:8px;top:8px;z-index:3;font-size:10px;letter-spacing:.08em;
   padding:2px 7px;border-radius:6px;background:rgba(10,12,18,.6);color:#FFF6E2}
-/* 物料卡右下角的「打开链接」小门 + 左下角的多图张数 */
-.malink{position:absolute;right:8px;bottom:8px;z-index:3;width:26px;height:26px;display:grid;place-items:center;
-  border-radius:8px;background:rgba(10,12,18,.62);color:#FFF6E2;font-size:13px;line-height:1;text-decoration:none;
-  border:2px solid rgba(255,246,226,.4);transition:.18s}
-.malink:hover{background:var(--acc);border-color:var(--acc);color:#fff;transform:translateY(-1px)}
+/* 左下角的多图张数 */
 .mcount{position:absolute;left:8px;bottom:8px;z-index:3;font-size:10px;letter-spacing:.06em;
   padding:2px 7px;border-radius:6px;background:rgba(10,12,18,.6);color:#FFF6E2}
 .mabody{padding:9px 11px 10px;display:flex;flex-direction:column;gap:3px;border-top:1px solid var(--line)}
-.mabody b{font-family:var(--serif);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mabody b,.mabody .mtitle{font-family:var(--serif);font-size:13px;font-weight:600;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;display:block;max-width:100%}
+/* 标题本身就是链接：虚下划线 + 小箭头，一眼看出「这条点得走」 */
+.mabody a.mtitle{color:var(--ink);text-decoration:underline;text-decoration-style:dotted;
+  text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-color:var(--line2);transition:.18s}
+.mabody a.mtitle:hover{text-decoration-style:solid;text-decoration-color:var(--acc);color:var(--acc)}
+.mabody .mtitle.tlink{text-decoration:underline;text-decoration-style:dotted;
+  text-decoration-thickness:1.5px;text-underline-offset:3px;text-decoration-color:var(--line2)}
+.mabody .mtitle i{font-style:normal;font-size:10px;opacity:.65;margin-left:4px}
 .mabody span{font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:1080px){.magrid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:780px){.magrid{grid-template-columns:repeat(2,1fr);gap:10px}
@@ -433,6 +437,14 @@ a{color:inherit;text-decoration:none}
 .detail{font-size:14px;line-height:1.95;color:var(--ink2);white-space:pre-wrap;margin:0 0 20px;word-break:break-word}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:20px}
 .dgrid img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+/* 详情里没有配图、只有链接封面时：整块可点，点开就是原帖 */
+.dcover{display:block;position:relative;margin:0 0 20px;border-radius:12px;overflow:hidden;
+  border:var(--lb2) solid var(--line);background:var(--bg2);text-decoration:none;color:inherit}
+.dcover img{display:block;width:100%;max-height:320px;object-fit:cover}
+.dcover:hover img{opacity:.94}
+.dcoverbt{position:absolute;left:10px;bottom:10px;display:inline-flex;align-items:center;gap:5px;
+  font-size:10.5px;letter-spacing:.06em;padding:3px 9px;border-radius:999px;
+  background:rgba(10,12,18,.62);color:#FFF6E2}
 .dsec{font-size:10px;letter-spacing:.18em;color:var(--ink3);margin-bottom:9px}
 .form{display:grid;gap:13px}
 .form label.fl{font-size:10px;letter-spacing:.16em;color:var(--ink3);text-transform:uppercase;display:block;margin-bottom:7px}
@@ -1037,7 +1049,10 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
 .bgm-t b{font-family:var(--body);font-size:11.5px;color:var(--ink);white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;max-width:190px;font-weight:400}
 .bgm-t span{font-size:9.5px;letter-spacing:.1em;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bgm-x{flex:0 0 auto;width:18px;height:26px;cursor:pointer;font-size:12px;color:var(--ink3);background:transparent;border:0}
+.bgm-x{flex:0 0 auto;width:22px;height:26px;display:grid;place-items:center;cursor:pointer;padding:0;
+  color:var(--ink2);background:var(--card);border:var(--lb2) solid var(--line)}
+.bgm-x:hover{color:var(--y);border-color:var(--y)}
+.bgm-x svg{display:block}
 .bgm.mini .bgm-t{display:none}
 .bgm.xs .bgm-x{transform:rotate(45deg)}
 @media(max-width:700px){ .bgm{right:8px;bottom:78px;max-width:min(300px,92vw)} }
@@ -1334,6 +1349,81 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
 }
 
 
+/* ================= 时间线版式微调（卡片收窄 / 链接封面位置） ================= */
+/* PC：卡片区不再从最左拉到最右，左右各收一截后居中 */
+@media(min-width:761px){
+  #tlBody>.yblock{width:52%;max-width:980px;min-width:560px;margin-left:auto;margin-right:auto}
+  .ecard.has-cover{grid-template-columns:minmax(158px,30%) 1fr;align-items:start}
+  /* 封面（含链接封面）宽度不动，高度按宽度走成正方形，别拉成竖长条 */
+  .ecard.has-cover .ecover{aspect-ratio:1/1!important;height:auto!important;min-height:0!important;width:100%}
+  /* 轴模式：展开的那张只占自己这一侧，不横跨整屏 */
+  .ax-panel.l{width:calc(50% - 44px);margin:4px auto 20px 0}
+  .ax-panel.r{width:calc(50% - 44px);margin:4px 0 20px auto}
+}
+/* 卡片里的链接封面：PC 只留文字提示，图不出 */
+.elink.cov img{display:none}
+/* 详情里的链接封面：一条「小图 + 一行小字」，横着排，比原来那条大通栏小很多 */
+.elink.lcov{display:inline-flex;align-items:center;gap:8px;
+  padding:0;border:0;background:none;border-radius:0}
+.elink.lcov img{display:block;width:96px;height:56px;object-fit:cover;flex:0 0 auto;
+  border-radius:6px;border:var(--lb2) solid var(--line)}
+.elink.lcov .lcl{display:block;max-width:148px;margin:0;font-size:10.5px;line-height:1.35;
+  color:var(--ink2);opacity:.85;text-decoration:underline;text-underline-offset:3px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.elink.lcov:hover{background:none;border-color:transparent}
+.elink.lcov:hover .lcl{color:var(--ink2)}
+@media(max-width:760px){
+  /* 手机：链接封面不占顶部大图，挪到「相关链接」那一行，面积也小 */
+  .ecard.from-link{display:block!important}
+  .ecard.from-link>.ecover{display:none!important}
+  .elink.cov{display:inline-flex!important;align-items:center;padding:0!important;
+    border:0!important;background:none!important;gap:0}
+  .elink.cov img{display:block;width:104px;height:62px;object-fit:cover;
+    border-radius:8px;border:var(--lb2) solid var(--line)}
+  .elink.cov>span,.elink.cov>svg{display:none}
+  .elink.lcov img{width:88px;height:50px}
+  .elink.lcov .lcl{max-width:120px}
+}
+
+
+/* =========================================================
+   第四轮 · 列表与详情的信息密度
+   ========================================================= */
+/* PC 卡片模式：文字链接框整块不要了（点开详情里有） */
+@media(min-width:761px){
+  .ecard .elinks{display:none!important}
+  /* 卡片上的配图/链接封面：宽度照旧，高度收成和宽度一样的正方形（不再是竖长方形） */
+  .ecard.has-cover .ecover{aspect-ratio:1/1!important;height:auto!important;min-height:0!important;align-self:start}
+}
+/* ------------- 手机端卡片模式：配图改成一排三个正方形 ------------- */
+.ethumb{display:none}
+@media(max-width:760px){
+  .ecard .ecover{display:none!important}
+  .ecard.has-cover{display:block!important}
+  .ethumb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+  .ethumb .th{position:relative;display:block;aspect-ratio:1/1;border-radius:6px;overflow:hidden;
+    background:var(--bg2);border:var(--lb2) solid var(--line)}
+  .ethumb .th img{width:100%;height:100%;object-fit:cover;display:block}
+  .ethumb .thmore{position:absolute;inset:0;display:grid;place-items:center;
+    background:rgba(12,10,20,.62);color:#FFF9F0;font-size:13px;letter-spacing:.05em}
+}
+/* ------------- 详情里的图片网格：手机端两种模式 + PC 轴模式，一排三张 ------------- */
+@media(max-width:760px){
+  .dgrid{grid-template-columns:repeat(3,1fr)!important}
+}
+@media(min-width:761px){
+  .ax-panel .dgrid{grid-template-columns:repeat(3,1fr)!important}
+}
+/* ------------- 手机端时间线筛选「区间」：并成一行 ------------- */
+@media(max-width:760px){
+  .drange{flex-wrap:nowrap!important;gap:4px!important}
+  .drange .dtwrap{flex:1 1 0!important;min-width:0!important}
+  .drange .dtwrap input{font-size:10.5px!important;padding:3px 5px!important;height:26px!important;min-width:0!important}
+  .drange .dtwrap .dtbtn{width:22px!important;height:26px!important;flex:0 0 auto!important;font-size:10px!important}
+  .drange>span:not(.dtwrap){font-size:10px!important;flex:0 0 auto!important}
+  #tlRangeGo,#tlClearDate{flex:0 0 auto!important;font-size:10px!important;padding:0 7px!important;
+    height:26px!important;line-height:1!important;white-space:nowrap!important}
+}
 </style>
 </head>
 <body>
@@ -1764,7 +1854,7 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
     <b id="bgmName">还没放音源</b><span id="bgmSub">去设置里加一首</span><i class="bgm-cv">▾</i>
   </div>
   <button class="bgm-b" type="button" id="bgmNext" title="下一首">»</button>
-  <button class="bgm-x" type="button" id="bgmMin" title="收起">–</button>
+  <button class="bgm-x" type="button" id="bgmMin" title="收起播放条" aria-label="收起播放条"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 5l7 11H5z"/></svg></button>
   <div class="bgm-menu" id="bgmMenu" hidden></div>
 </div>
 
@@ -2602,7 +2692,7 @@ function platList(){
   }catch(e){}
   return PLAT_LIST.map(function(x){ return x.k; });
 }
-function platListSet(a){ try{ localStorage.setItem(K_PLATS,JSON.stringify(a)); }catch(e){} }
+function platListSet(a){ try{ localStorage.setItem(K_PLATS,JSON.stringify(a)); }catch(e){} metaPush('plats',a); }
 function tagList(){
   try{
     var a=JSON.parse(localStorage.getItem(K_TAGS)||'null');
@@ -2610,7 +2700,80 @@ function tagList(){
   }catch(e){}
   return allTags();
 }
-function tagListSet(a){ try{ localStorage.setItem(K_TAGS,JSON.stringify(a)); }catch(e){} }
+function tagListSet(a){ try{ localStorage.setItem(K_TAGS,JSON.stringify(a)); }catch(e){} metaPush('tags',a); }
+/* —— 平台 / 标签 这两份可编辑清单的云端同步（Supabase 表 cp_meta）——
+   以前它们只存在本机 localStorage，换台设备改完这边看不到，这里补上云：
+   点增删/调序就 upsert 两行，开机与进推文库时拉一次 */
+function metaCloudOn(){ try{ return S.cfg.mode==='supabase' && !!S.cfg.url && !!S.cfg.key; }catch(e){ return false; } }
+var _metaPushing={}, _metaDirty={}, _metaPulledAt=0, _metaWarned=false;
+var _metaRowMissing=false;
+function metaLSGet(key){ try{ var a=JSON.parse(localStorage.getItem(key)||'null'); return Array.isArray(a)?a:null; }catch(e){ return null; } }
+function metaLSSet(key,a){ try{ localStorage.setItem(key,JSON.stringify(a)); }catch(e){} }
+/* 拉云端清单并与本机合并：
+   ① 云端这一行为空 / 根本没有这一行 → 把本机的先送上去（不然两边永远各自为政）
+   ② 两边都有 → 取并集（本机顺序优先），云端缺本机的项就把并集推上去
+   合并只增不减：在 A 设备删掉的项，只要 B 设备还有，就会被带回来 */
+function metaPull(force){
+  if(!metaCloudOn()) return Promise.resolve(false);
+  if(!force && Date.now()-_metaPulledAt<45000) return Promise.resolve(false);   /* 45 秒内不重复拉 */
+  _metaPulledAt=Date.now();
+  var MAP={ plats:K_PLATS, tags:K_TAGS };
+  return sb().from('cp_meta').select('k,v').then(function(res){
+    if(res.error) throw new Error(res.error.message);
+    var cloudOf={};
+    (res.data||[]).forEach(function(r){
+      if(r&&r.k&&MAP[r.k]) cloudOf[r.k]=arrJS(r.v).filter(function(x){ return String(x==null?'':x).trim()!==''; });
+    });
+    var got=false, push={};
+    Object.keys(MAP).forEach(function(nm){
+      var key=MAP[nm];
+      var local=metaLSGet(key);
+      if(!local||!local.length) local=(nm==='plats')?platList():tagList();   /* 本机没自定义过就用默认的那份当种子 */
+      var cloud=cloudOf[nm];
+      if(!cloud||!cloud.length){ if(local.length) push[nm]=local; return; }
+      if(!metaLSGet(key)){ metaLSSet(key,cloud); got=true; return; }          /* 本机从来没有 → 直接用云端的 */
+      var merged=metaLSGet(key).slice();
+      cloud.forEach(function(v){ if(merged.indexOf(v)<0) merged.push(v); });
+      if(merged.length!==metaLSGet(key).length){ metaLSSet(key,merged); got=true; }
+      var lack=false;
+      merged.forEach(function(v){ if(cloud.indexOf(v)<0) lack=true; });
+      if(lack) push[nm]=merged;
+    });
+    if(got) refreshPoChips();
+    Object.keys(push).forEach(function(nm){ metaPush(nm, push[nm]); });
+    return got;
+  }).catch(function(err){ try{ console.warn('平台/标签清单拉取失败：',err.message); }catch(e){} return false; });
+}
+/* 云端拉回来以后，把已经打开着的推文表单里的平台 / 标签芯片就地换新（保留已选中项） */
+function refreshPoChips(){
+  function chip(v,on){
+    return '<button type="button" class="libchip'+(on?' on':'')+'" data-v="'+esc(v)+'" draggable="true">'+
+      '<i class="bx"></i><span>'+esc(v)+'</span><b class="chipx" data-del="'+esc(v)+'" title="从清单里删掉">×</b></button>';
+  }
+  [['#fPlats', platList], ['#fTagsPick', tagList]].forEach(function(pair){
+    var box=$(pair[0]); if(!box) return;
+    var on=$$(pair[0]+' .libchip.on').map(function(b){ return b.getAttribute('data-v'); });
+    var list=pair[1]();
+    box.innerHTML=list.map(function(v){ return chip(v,on.indexOf(v)>=0); }).join('');
+  });
+}
+function metaPush(key,arr){
+  if(!metaCloudOn()) return;
+  if(_metaPushing[key]){ _metaDirty[key]=true; return; }
+  _metaPushing[key]=true; _metaDirty[key]=false;
+  sb().from('cp_meta').upsert({ k:key, v:arr, updated_at:new Date().toISOString() },{ onConflict:'k' })
+    .then(function(res){ if(res&&res.error) throw new Error(res.error.message); })
+    .catch(function(err){
+      try{ console.warn('清单同步失败：',err.message); }catch(e){}
+      if(!_metaWarned && S.me && S.me.role==='admin'){
+        _metaWarned=true;
+        toast('平台/标签清单没同步到云端：'+(err.message||'未知错误'));
+      }
+    }).then(function(){
+      _metaPushing[key]=false;
+      if(_metaDirty[key]) metaPush(key, metaLSGet(key==='plats'?K_PLATS:K_TAGS)||[]);
+    });
+}
 function filteredPosts(){
   var t=S.po;
   function has(o){ return !!o && Object.keys(o).length>0; }
@@ -2794,25 +2957,38 @@ function renderTimelineCards(list){
       var cover=imgs[0]||(lcov?lowPicUrl(lcov):'');
       var fromLink=!imgs.length && !!cover;
       h+='<article class="ev" data-id="'+esc(e.id)+'"><div class="rail"><span class="dot" style="--tc:'+tc+'"></span></div>'+
-        '<div class="ecard'+(cover?' has-cover':'')+'" data-open="event:'+esc(e.id)+'" tabindex="0" role="button">'+
+        '<div class="ecard'+(cover?' has-cover':'')+(fromLink?' from-link':'')+'" data-open="event:'+esc(e.id)+'" tabindex="0" role="button">'+
         (meIsAdmin()?'<button class="edx" type="button" data-editink="events:'+esc(e.id)+'" title="修改这条">✎</button><button class="delx" type="button" data-delink="events:'+esc(e.id)+'" title="删除这条">×</button>':'');
       if(cover){
         h+='<div class="ecover"><img src="'+esc(cover)+'" alt="事件封面" '+
           (fromLink?'':'data-img="'+esc(e.id)+'" data-i="0" data-kind="events"')+'>';
         if(imgs.length>1) h+='<span class="imgcount">共 '+imgs.length+' 张</span>';
-        if(fromLink) h+='<span class="imgcount lft">链接封面</span>';
+        if(fromLink) h+='<span class="imgcount lft">链接</span>';
         h+='</div>';
       }
       h+='<div class="ebody"><div class="ehead"><time class="edate">'+shortDate(e.date)+'</time>'+
         (pvLabel(e)?'<span class="epv">'+esc(pvLabel(e))+'</span>':'')+'</div>'+
         '<h3 class="etitle">'+hl(e.title)+'</h3>'+
         (e.content?'<p class="etext">'+hl(shorten(e.content,190))+'</p>':'');
+      /* 手机端：配图不占顶部大图，改成正文下方一排三个正方形缩略图（超过三张在第三张上盖 +n） */
+      if(imgs.length){
+        var th=imgs.slice(0,3), more=imgs.length>3?imgs.length-3:0;
+        h+='<div class="ethumb">'+th.map(function(src,i){
+          var ov=(more&&i===2)?'<span class="thmore">+'+more+'</span>':'';
+          return '<span class="th"><img src="'+esc(src)+'" alt="配图">'+ov+'</span>';
+        }).join('')+'</div>';
+      }
       if(links.length){
         /* 卡片上只做提示，真正能点的是点开详情后的那一排链接 */
         h+='<div class="elinks">'+links.map(function(l){
+          var tx='<span>'+esc(shorten(l.label||l.url,20))+'</span>';
+          /* 有链接封面的：手机端直接把这个位置换成一张小封面图（不再是一排文字框） */
+          if(l.cover) return '<span class="elink cov">'+
+            '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 5h5v5M19 5l-7 7M9 5H5v14h14v-4"/></svg>'+
+            '<img src="'+esc(lowPicUrl(l.cover))+'" alt="链接封面">'+tx+'</span>';
           return '<span class="elink">'+
             '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 5h5v5M19 5l-7 7M9 5H5v14h14v-4"/></svg>'+
-            '<span>'+esc(shorten(l.label||l.url,20))+'</span></span>';
+            tx+'</span>';
         }).join('')+'</div>';
       }
       if(tags.length){
@@ -2841,7 +3017,7 @@ function renderTimelineAxis(list){
         '<button class="ax-btn" data-axtoggle="'+esc(e.id)+'">'+
         '<time>'+shortDate(e.date)+'</time><b>'+esc(e.title)+'</b>'+
         '<i><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></i></button></div>';
-      if(open) h+='<div class="ax-panel">'+eventDetailInner(e,true)+'</div>';
+      if(open) h+='<div class="ax-panel '+side+'">'+eventDetailInner(e,true)+'</div>';
     });
   });
   return h+'</div>';
@@ -2926,6 +3102,7 @@ function carCell(m){
   return '<span class="libdia">—</span>';
 }
 function renderPosts(){
+  try{ metaPull(); }catch(e){}
   var all=S.data.posts||[];
   var pm={}, tg={}, mg={st:{},end:{},ch:{},car:{}};
   all.forEach(function(p){
@@ -2999,7 +3176,7 @@ function renderPosts(){
     var linkHtml=lks.length?lks.map(function(o){
       var nm=o.label||'链接';
       return '<a class="libgo" href="'+esc(o.url)+'" target="_blank" rel="noopener" data-stop="1" title="'+esc(o.url)+'">'+
-        '<span class="lgn">'+esc(nm)+'：</span>（'+esc(o.url)+'）↗</a>';
+        '<span class="lgn">'+esc(nm)+'</span></a>';
     }).join(''):'<span class="libdia">—</span>';
     return '<tr>'+
       '<td class="ci">'+(start+i+1)+'</td>'+
@@ -3637,21 +3814,24 @@ function renderMats(){
       ? '<button class="edx" type="button" data-editink="mats:'+esc(m.id)+'" title="修改这份">✎</button>'+
         '<button class="delx" type="button" data-delink="mats:'+esc(m.id)+'" title="删除这份">×</button>'
       : '';
-    /* 右下角那个 ↗：图片和链接一起填的时候，图也能看大图、链接也还能点走
-       （整张卡本身就是 <a> 的那种纯链接卡不用再放，链接不能套链接） */
-    var jump=(link&&cover)
-      ? '<a class="malink" href="'+esc(link)+'" target="_blank" rel="noopener" data-matlink="1" title="打开链接：'+esc(link)+'">↗</a>'
-      : '';
+    /* 链接入口放在标题上：标题带虚下划线 + ↗，点标题直接开原帖；
+       图片区就干干净净只负责看大图（纯链接卡的整张卡本身就是 <a>，标题不再套链接） */
     var box='<div class="mabox">'+ops+'<span class="mabadge">'+tag+'</span>'+
       (cover
         ? '<img src="'+esc(cover)+'" alt="'+esc(m.title||'物料')+'" loading="lazy">'
         : '<img src="'+ph(400,300,'#26313F','#4F93E0',isFile?'视频':(link?'链接':'图片'))+'" alt="">')+
       (imgs.length>1?'<span class="mcount">共 '+imgs.length+' 张</span>':'')+
-      jump+'</div>';
-    var cap='<div class="mabody"><b>'+esc(m.title||'未命名')+'</b><span>'+
+      '</div>';
+    var ttl=esc(m.title||'未命名');
+    var title=(link&&cover)
+      ? '<a class="mtitle" href="'+esc(link)+'" target="_blank" rel="noopener" data-matlink="1" title="打开链接：'+esc(link)+'">'+ttl+'<i>↗</i></a>'
+      : (link
+          ? '<b class="mtitle tlink">'+ttl+'<i>↗</i></b>'      /* 整卡是链接，标题只做视觉提示 */
+          : '<b class="mtitle">'+ttl+'</b>');
+    var cap='<div class="mabody">'+title+'<span>'+
       esc(m.source||'')+(m.date?(m.source?' · ':'')+esc(m.date):'')+'</span></div>';
     if(cover){
-      /* 有图：点开灯箱，多图在灯箱里左右翻；图上那个 ↗ 单独跳链接 */
+      /* 有图：点开灯箱，多图在灯箱里左右翻 */
       h+='<div class="macard" data-matopen="'+esc(m.id)+'" role="button" tabindex="0">'+box+cap+'</div>';
     }else if(link){
       h+='<a class="macard" href="'+esc(link)+'" target="_blank" rel="noopener">'+box+cap+'</a>';
@@ -3675,9 +3855,14 @@ function eventDetailInner(e,inline){
   if(e.content) h+='<p class="detail">'+esc(e.content)+'</p>';
   if(links.length){
     h+='<div style="margin-bottom:16px"><div class="dsec">相关链接</div><div class="elinks" style="margin:0">'+
-      links.map(function(l){ return '<a class="elink" href="'+esc(l.url)+'" target="_blank" rel="noopener">'+
-        '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 5h5v5M19 5l-7 7M9 5H5v14h14v-4"/></svg>'+
-        '<span>'+esc(l.label||l.url)+'</span></a>'; }).join('')+'</div></div>';
+      links.map(function(l){
+        /* 有封面的那条：留一张小图＋一行小字，图本身就是入口，不再摆一长条文字框 */
+        if(l.cover) return '<a class="elink lcov" href="'+esc(l.url)+'" target="_blank" rel="noopener" title="打开链接：'+esc(l.url)+'">'+
+          '<img src="'+esc(lowPicUrl(l.cover))+'" alt="链接封面">'+
+          '<span class="lcl">'+esc(shorten(l.label||l.url,26))+'</span></a>';
+        return '<a class="elink" href="'+esc(l.url)+'" target="_blank" rel="noopener">'+
+          '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 5h5v5M19 5l-7 7M9 5H5v14h14v-4"/></svg>'+
+          '<span>'+esc(l.label||l.url)+'</span></a>'; }).join('')+'</div></div>';
   }
   if(tags.length) h+='<div class="etags" style="margin:0">'+tags.map(function(t){ return '<span class="etag">'+esc(t)+'</span>'; }).join('')+'</div>';
   if(inline) return h || '<p class="hint">这条记录没有更多内容。</p>';
@@ -3962,6 +4147,7 @@ function renderLinks(){
 }
 function bindForm(kind,item){
   if(kind==='posts'){
+    try{ metaPull(true); }catch(e){}   /* 打开表单时强制拉一次云端清单，换台设备才看得到在别处加的项 */
     bindPoChips('fPlats', platList, platListSet, 'fPlatNew', 'fPlatAdd');
     bindPoChips('fTagsPick', tagList, tagListSet, 'fTagNew', 'fTagAdd');
     renderPoLinks();
@@ -4520,23 +4706,29 @@ function bind(){
   if($('#bgmBar')) $('#bgmBar').addEventListener('pointerdown',function(e){
     if(!BGM.mini) return;
     BGM.mini=false; bgmPaint(); BGM.skipClick=true;
-    setTimeout(function(){ BGM.skipClick=false; },360);
+    /* 收起态只有 50px 宽，一指头下去就展开；条一变宽，手指抬起时浏览器补的那个 click
+       会落到「展开后正好长在手指下面」的按钮上——以前是收起键，现在会变成切歌键。
+       所以展开后 420ms 内，条上所有按钮都不认 click（一次手势只当一次用） */
+    BGM.lockUntil=Date.now()+420;
+    setTimeout(function(){ BGM.skipClick=false; },420);
     e.stopPropagation(); e.preventDefault();
   },true);
+  function bgmLocked(){ return BGM.skipClick || Date.now()<(BGM.lockUntil||0); }
   if($('#bgmPlay')) $('#bgmPlay').addEventListener('click',function(e){
     e.stopPropagation();
-    if(BGM.skipClick) return;
+    if(bgmLocked()) return;
     if(BGM.mini){ BGM.mini=false; bgmPaint(); return; }   /* 收起状态下先展开 */
     bgmToggle();
   });
-  if($('#bgmNext')) $('#bgmNext').addEventListener('click',function(e){ e.stopPropagation(); bgmStep(1); });
-  if($('#bgmPrev')) $('#bgmPrev').addEventListener('click',function(e){ e.stopPropagation(); bgmStep(-1); });
+  if($('#bgmNext')) $('#bgmNext').addEventListener('click',function(e){ e.stopPropagation(); if(bgmLocked()) return; bgmStep(1); });
+  if($('#bgmPrev')) $('#bgmPrev').addEventListener('click',function(e){ e.stopPropagation(); if(bgmLocked()) return; bgmStep(-1); });
   if($('#bgmBar')) $('#bgmBar').addEventListener('click',function(e){
     if(!BGM.mini) return;
     e.stopPropagation(); BGM.mini=false; bgmPaint(); toast('播放条展开');
   });
   if($('#bgmMin')) $('#bgmMin').addEventListener('click',function(e){
     e.stopPropagation();
+    if(bgmLocked()) return;            /* 刚被展开的那一下不算「点收起」 */
     BGM.mini=!BGM.mini; bgmPaint();
   });
   bindDatePickers();
@@ -4940,7 +5132,7 @@ function bindPosterParallax(){
 }
 /* ================= 背景音乐（自己放音源的播放条） ================= */
 var K_BGM='cp_bgm_v1';
-var BGM={ i:0, el:null, on:false, mini:false, err:'' };
+var BGM={ i:0, el:null, on:false, mini:false, err:'', lockUntil:0 };
 function bgmList(){
   try{ var a=JSON.parse(localStorage.getItem(K_BGM)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
 }
@@ -5435,7 +5627,7 @@ function bindBgmSettings(){
   /* 点播放条上的曲名 → 曲单，点哪首播哪首 */
   var pk=$('#bgmPick'), mn=$('#bgmMenu');
   if(pk){
-    pk.addEventListener('click',function(){ bgmMenuToggle(); });
+    pk.addEventListener('click',function(){ if(BGM.skipClick||Date.now()<(BGM.lockUntil||0)) return; bgmMenuToggle(); });
     pk.addEventListener('keydown',function(e){
       if(e.key==='Enter'||e.key===' '){ e.preventDefault(); bgmMenuToggle(); }
     });
@@ -5918,6 +6110,7 @@ function boot(){
   initToTop();
   bgmPaint();
   bgmCloudPull();          /* 线上模式：把云端的歌单拉回来 */
+  try{ metaPull(); }catch(e){}   /* 平台 / 标签清单也拉一次，换设备才不会各看各的 */
   stopAudioCloudPull();    /* 地点音频也拉一次，换设备才不会一片空白 */
   if(S.view==='talk') renderTalk();
   /* 实时同步：Realtime 负责“马上到”，下面的低频探针只做兜底 */
@@ -6950,7 +7143,7 @@ body:has(#bgmBar[hidden]) #toTop{bottom:16px}
 
         <div class="in-sgate" id="inSoundGate">
           <div class="st">SOUND · 声音</div>
-          <div class="sm">前面似乎还有什么声音，听起来竟有些似曾相识，就好像在记忆中出现过无数次那样熟悉。</div>
+          <div class="sm">前面似乎还有什么声音，听起来竟有些似曾相识，好像在过去的回忆里出现过无数次了。</div>
           <div class="sk">▼ 点一下继续</div>
         </div>
 
@@ -7053,10 +7246,10 @@ body:has(#bgmBar[hidden]) #toTop{bottom:16px}
            B:'#25407A',c:'#8CC3E8',C:'#4E86C4',y:'#F0B429',o:'#F2922C',p:'#F5B3C1',
            n:'#9A6B44',e:'#5E8F52',d:'#2A2333'};
   var ITEMS=[
-    {id:'sweater',name:'一件黑色毛衣',city:'昆明',line:'印象里似乎是被谁穿过的...',
+    {id:'sweater',name:'一件黑色毛衣',city:'昆明',line:'看起来有些眼熟，印象里似乎有谁穿过了...',
      s:['............','...GGGGGG...','..kkkkkkkk..','.kkkkkkkkkk.','kkkkkkkkkkkk','kkkkkkkkkkkk',
         'kk.kkkkkk.kk','kk.kkkkkk.kk','kk.kkkkkk.kk','GG.kkkkkk.GG','...kkkkkk...','............']},
-    {id:'uniform',name:'两件校服',city:'清迈',line:'上面还挂着校牌，上面写着王安宇和范丞丞。再次穿上校服，记忆里我的同桌是你吗…?',
+    {id:'uniform',name:'两件校服',city:'清迈',line:'校牌上的名字写着王安宇和范丞丞。再次穿上校服，记忆里我的同桌也是你，但那时候我们似乎还有别的名字，是什么来着...？',
      s:['............','...G....G...','..GGw..wGG..','..wwwGGwww..','.wwwwGGwwww.','wwwwwwwwwwww',
         'ww.wwwwww.ww','...wwkwww...','...wwkwww...','...wwwwww...','...wwwwww...','............']},
     {id:'camera',name:'一部相机',city:'九寨沟',line:'转…转…咔嚓！',
@@ -8609,13 +8802,21 @@ function drawBoy(x,y,C,f){
     markIntroDone();
     try{ document.documentElement.classList.remove('intro-pre'); }catch(e){}
     var g=$('inGlow'); if(g) g.classList.add('big');
-    var gf=$('inGlowFull');
+    var gf=$('inGlowFull'), gfFill=null;
+    /* 光团本体：中心接近实白，边缘一条淡出带（起步时是很小很柔的一团） */
+    var GSOFT='radial-gradient(circle closest-side,'+
+        'rgba(255,253,246,1) 0%,rgba(255,253,246,.97) 24%,rgba(255,252,242,.84) 42%,'+
+        'rgba(255,250,234,.58) 58%,rgba(255,248,224,.32) 72%,rgba(255,245,211,.13) 85%,'+
+        'rgba(255,242,200,0) 100%)';
     /* 结尾这束光用 JS 逐帧放大，不靠 CSS transition：
        ① 元素先挪到 body 下 —— fixed 只要祖先带 transform/filter/overflow 就会退化成「相对掌机」，
           那样再怎么放大也只盖住掌机；
        ② 起点按掌机屏幕的实际位置和大小算，终点 scale=1（直径 1.7×屏幕长边），四角一定是白的。 */
     if(gf){
-      try{ if(!document.body.contains(gf)) document.body.appendChild(gf); }catch(e){}
+      /* 注意：不能用 body.contains(gf) 判断 —— gf 本来就在 #intro 里，body 当然包含它，
+         那样会永远不搬，结尾 #intro 一淡出，白光就跟着淡没了（这就是「最后盖不满」的真因）。
+         改成看「爹是不是 body」，appendChild 会自动把它从 #intro 里挪出来。 */
+      try{ if(gf.parentNode!==document.body) document.body.appendChild(gf); }catch(e){}
       var scr=$('inScreen'), r0=scr?scr.getBoundingClientRect():null;
       var cx=r0?(r0.left+r0.width/2):(window.innerWidth/2);
       var cy=r0?(r0.top+r0.height/2):(window.innerHeight*0.46);
@@ -8625,27 +8826,39 @@ function drawBoy(x,y,C,f){
       gf.style.position='fixed'; gf.style.left=cx+'px'; gf.style.top=cy+'px';
       gf.style.width=D+'px'; gf.style.height=D+'px';
       gf.style.margin='0'; gf.style.zIndex='125'; gf.style.pointerEvents='none';
-      gf.style.borderRadius='50%'; gf.style.opacity='0.78';
+      gf.style.borderRadius='50%'; gf.style.opacity='0.9';
       gf.style.transition='none';
-      /* 边缘拉成一条很长的淡出带：放大过程中是一团往前冲的光雾，而不是一块白盘变大 */
-      gf.style.background='radial-gradient(circle closest-side,'+
-        'rgba(255,253,246,.94) 0%,rgba(255,253,246,.87) 20%,rgba(255,252,242,.66) 38%,'+
-        'rgba(255,250,234,.45) 54%,rgba(255,248,224,.25) 68%,rgba(255,245,211,.10) 83%,'+
-        'rgba(255,242,200,0) 100%)';
+      gf.style.willChange='transform,opacity';
+      /* 边缘拉成一条淡出带（别太长，否则光看着飘），中心接近实白 */
+      gf.style.background=GSOFT;
       /* blur 会跟着缩放一起被放大：刚起步时是很小很清的一团光，越冲越糊（这就是穿梭感） */
-      gf.style.filter='blur(20px)';
+      gf.style.filter='blur(14px)';
       gf.style.transform='translate(-50%,-50%) scale('+s0+')';
+      /* 光团里再放一层实白：随放大进程淡入，
+         这样「四角变白」是整团一起亮起来的，不会出现「中间白、四角透出画面」的观感 */
+      if(!gfFill){
+        gfFill=document.createElement('i');
+        gfFill.setAttribute('aria-hidden','true');
+        gf.appendChild(gfFill);
+      }
+      gfFill.style.cssText='position:absolute;inset:0;border-radius:50%;'+
+        'background:#FFFDF6;opacity:0;pointer-events:none';
       gf.classList.add('on');
       (function(){
-        var T0=0, DUR=1000;
+        var T0=0, DUR=780, FULL=1.14;                   /* FULL 留富余，手机掉帧也一定盖满 */
         var step=function(t){
           if(!T0) T0=t;
           var k=Math.min(1,(t-T0)/DUR);
           var e=k<0.5?(2*k*k):(1-Math.pow(-2*k+2,2)/2);   /* 缓出：先慢后快再收住 */
-          var sc=s0+(1.06-s0)*e;                        /* 收在 1.06：四个角一定盖住 */
+          /* 过 86% 就直接给满：宁可早一点铺满，也不让低帧率把「没放完就切页」暴露出来 */
+          var sc=(k>=0.86)?FULL:(s0+(FULL-s0)*e);
+          /* 0.62→0.94 之间把这层实白从 0 推到 1：光铺到哪，白就实到哪（上一版的节奏，别提前） */
+          if(gfFill){
+            var ft=(k-0.62)/0.32; ft=ft<0?0:(ft>1?1:ft);
+            gfFill.style.opacity=String(ft*ft*(3-2*ft));
+          }
           gf.style.transform='translate(-50%,-50%) scale('+sc+')';
-          /* 前 3/4 一直是半透的（底下的站点在光里浮着），最后一段才迅速提亮 */
-          gf.style.opacity=String(0.78+0.22*Math.pow(k,3));
+          gf.style.opacity=String(0.9+0.1*Math.pow(k,2));
           if(k<1) requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -8653,18 +8866,28 @@ function drawBoy(x,y,C,f){
     }
     var f=$('inFlash');
     beep(1040,0.5,0.05);
-    setTimeout(function(){ if(f) f.classList.add('on'); },1000);
+    /* 兜底：低帧率或后台节流时 rAF 可能没跑够帧，这里直接把光定在「满屏 + 实白」，
+       保证这一下之后整屏必定是白的，不会出现「中间白、四角透出画面」 */
+    setTimeout(function(){
+      if(gf){
+        gf.style.transition='none'; gf.style.filter='none'; gf.style.opacity='1';
+        gf.style.transform='translate(-50%,-50%) scale(1.14)';
+        if(gfFill) gfFill.style.opacity='1';
+      }
+      if(f) f.classList.add('on');
+    },800);
     setTimeout(function(){
       intro.classList.add('done');
       document.body.classList.remove('intro-on');
-      try{ if(f&&!document.body.contains(f)) document.body.appendChild(f); }catch(e){}
-      try{ if(gf&&!document.body.contains(gf)) document.body.appendChild(gf); }catch(e){}
+      try{ if(f&&f.parentNode!==document.body) document.body.appendChild(f); }catch(e){}
+      try{ if(gf&&gf.parentNode!==document.body) document.body.appendChild(gf); }catch(e){}
       try{ if(!location.hash) location.hash='#/'; }catch(e){}
     },1600);
-    setTimeout(function(){ intro.style.display='none'; },2350);
-    setTimeout(function(){ if(f) f.classList.remove('on'); },2700);
-    setTimeout(function(){ if(f) f.style.display='none'; },3450);
-    setTimeout(function(){ if(gf){ gf.classList.remove('on'); gf.style.display='none'; } },3450);
+    /* 全白压屏的尾巴收短一点（放大与冲刺的节奏一个数都没动） */
+    setTimeout(function(){ intro.style.display='none'; },1950);
+    setTimeout(function(){ if(f) f.classList.remove('on'); },2300);
+    setTimeout(function(){ if(f) f.style.display='none'; },3050);
+    setTimeout(function(){ if(gf){ gf.classList.remove('on'); gf.style.display='none'; } },3050);
   }
 
   /* ---------- 重新开启：回到序章开头 ---------- */
@@ -8871,8 +9094,10 @@ function drawBoy(x,y,C,f){
     /* 每次经过都重演一遍：先清掉上一轮的定时器 */
     for(var q=0;q<fireTimers.length;q++) clearTimeout(fireTimers[q]);
     fireTimers=[];
-    var seq=[[180,0,0],[780,1,1],[1400,0,0],[2100,1,0],[2900,1,1],
-             [3800,0,0],[4700,1,0],[5700,1,1],[6700,0,1]];
+    /* 桂林这一场：放得更密、也更久一点 */
+    var seq=[[160,0,0],[560,1,1],[1000,0,0],[1420,1,0],[1850,1,1],[2300,0,0],
+             [2800,1,1],[3300,1,0],[3800,0,1],[4400,1,0],[5000,1,1],[5600,0,0],
+             [6300,1,1],[7000,1,0],[7800,0,1],[8600,1,1]];
     for(var i=0;i<seq.length;i++){
       (function(t,near,ci){
         fireTimers.push(setTimeout(function(){ launchFire(!!near,FW_COLS[(ci*3+i)%FW_COLS.length]); },t));
@@ -9566,6 +9791,8 @@ function drawBoy(x,y,C,f){
       hold:{card:cardHold,bub:bubHold,hard:hardHold,wait:finalAwaitWalk,cardWait:cardWait,locked:bubLocked},
       finalGate:finalGate,curName:(curStop?curStop.city:null)}; } };
   window.CP_STOP_AUDIO={ play:stopAudioPlay, stop:stopAudioStop, map:stopAudioMap, el:stopAudioEl };
+  /* 仅用于自测：手动跑一次结尾转场（不影响正常流程） */
+  window.__cpFinish=function(){ try{ finishSequence(); return true; }catch(e){ return String(e); } };
 })();
 </script>
 
