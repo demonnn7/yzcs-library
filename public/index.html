@@ -5179,6 +5179,37 @@ function checkWbCloud(){
 function wbckSet(v){
   try{ if(v) localStorage.setItem('cp_wbck',v); else localStorage.removeItem('cp_wbck'); }catch(e){}
 }
+/* hdslb 图床带 referer 就 403；尺寸统一压到 480×270（约 17KB），再让服务端存 R2 */
+function biliPicUrl(p){
+  var v=String(p||'').trim();
+  if(!v) return '';
+  v=v.replace(/^http:\/\//i,'https://').replace(/@[0-9a-zA-Z_]+$/,'');
+  if(/hdslb\.com/i.test(v)) v+='@480w_270h_1c';
+  return v;
+}
+function persistCover(pic){
+  var v=biliPicUrl(pic);
+  if(!v) return Promise.resolve('');
+  var opt={method:'POST',headers:{'content-type':'application/json',accept:'application/json'},
+    body:JSON.stringify({save:v})};
+  return fetchT('/api/cover',opt,9000)
+    .then(function(r){ return (r&&r.ok)?r.json():null; })
+    .then(function(j){ return (j&&j.cover)||v; })
+    .catch(function(){ return v; });
+}
+/* B站把 Cloudflare 的 IP 整段封了（接口直接回 -412 "request was banned"），
+   所以让数据库（Supabase 的服务器）去访问 —— 它的出口 IP 不在 B站黑名单里。
+   需要先在 Supabase 跑一次 supabase-bili-cover.sql 建好函数；没建就静默跳过。 */
+function biliRpcCover(id){
+  if(!id) return Promise.resolve('');
+  try{
+    return sb().rpc('cp_bili_cover',{bvid:id}).then(function(r){
+      var d=r&&r.data;
+      if(Array.isArray(d)) d=d[0];
+      return (d&&d.ok&&d.cover)||'';
+    }).catch(function(){ return ''; });
+  }catch(e){ return Promise.resolve(''); }
+}
 function autoCoverFor(url){
   url=String(url||'').trim();
   if(!/^https?:\/\//i.test(url)) return Promise.resolve('');
@@ -5199,6 +5230,7 @@ function autoCoverFor(url){
     return r.json().then(function(j){
       window.__coverState='ok';
       window.__coverNeed=(j&&j.need)||'';
+      window.__coverBvid=(j&&j.bvid)||'';   /* B站：服务端拿不到，把 BV 号交回来让前端改走数据库 */
       return (j&&j.cover)||'';
     });
   }
@@ -5269,6 +5301,8 @@ function autoCoverFor(url){
   return viaApi()
     .then(function(v){
       if(v) return v;
+      /* B站：服务端（Cloudflare）被整段封 IP，换成让 Supabase 数据库去取 */
+      if(window.__coverBvid) return biliRpcCover(window.__coverBvid).then(function(p){ return p?persistCover(p):''; });
       return firstOf([
         viaMicrolink().catch(function(){return '';}),
         viaOg().catch(function(){return '';}),
