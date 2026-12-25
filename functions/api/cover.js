@@ -308,6 +308,15 @@ function lowPic(u) {
     if (/imageView2/i.test(u)) return u.replace(/\/w\/\d+/, '/w/720').replace(/\/q\/\d+/, '/q/80');
     return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'imageView2/2/w/720/format/jpg/q/80';
   }
+  /* 微博动图：mw690 / large 给的是原始 gif，动辄 10MB（实测 10,691,334 字节），
+     既存不进 R2（4MB 上限）也会把卡片拖死。orj360 这条新浪会自动给静态 JPEG
+     首帧（实测 19,378 字节、content-type: image/jpeg），当封面正合适。 */
+  if (/\.gif(\?|$)/i.test(u)) {
+    return u.replace(
+      /\/(large|orj1080|orj360|mw2000|mw1024|big|bmiddle|thumb3000|thumbnail|thumb150|small|mw690)\//,
+      '/orj360/'
+    );
+  }
   return u.replace(
     /\/(large|orj1080|orj360|mw2000|mw1024|big|bmiddle|thumb3000|thumbnail|thumb150|small)\//,
     '/mw690/'
