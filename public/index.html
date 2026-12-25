@@ -2751,7 +2751,10 @@ function talkCLSSet(a){ try{ localStorage.setItem(K_TALKC,JSON.stringify(a)); }c
 function likedOf(){ try{ return JSON.parse(localStorage.getItem(K_LIKED)||'{}')||{}; }catch(e){ return {}; } }
 function likedSet(o){ try{ localStorage.setItem(K_LIKED,JSON.stringify(o)); }catch(e){} }
 function isLogin(){ return !!S.me; }
-function refreshMe(){ S.me=loadSession(); paintTalkWho(); renderTopAct(); }
+function refreshMe(){ S.me=loadSession(); paintTalkWho(); renderTopAct();
+  /* 站长登录后：把本机已有、云端还缺的地点音频补推一次（老数据不用重传） */
+  if(S.me&&S.me.role==='admin'&&_staPulled) try{ stopAudioCloudPull(); }catch(e){}
+}
 function paintTalkWho(){
   var el=$('#tkWho'); if(!el) return;
   if(S.me){ el.textContent='已登录：'+S.me.name+(S.me.role==='admin'?'（管理员）':''); return; }
@@ -4009,7 +4012,19 @@ var SQL_TEXT=[
 'drop policy if exists "write login" on cp_site;',
 'create policy "write login" on cp_site for all to authenticated using (true) with check (true);',
 '',
-'-- 7) 实时同步（让别的设备不用刷新就能收到更新）',
+'-- 7) 地点音频（每个城市配一段，换设备也认）',
+'create table if not exists cp_stop_audio (',
+'  city text primary key,',
+'  url text not null,',
+'  updated_at timestamptz default now()',
+');',
+'alter table cp_stop_audio enable row level security;',
+'drop policy if exists "stop read" on cp_stop_audio;',
+'create policy "stop read" on cp_stop_audio for select to anon, authenticated using (true);',
+'drop policy if exists "stop write" on cp_stop_audio;',
+'create policy "stop write" on cp_stop_audio for all to anon, authenticated using (true) with check (true);',
+'',
+'-- 8) 实时同步（让别的设备不用刷新就能收到更新）',
 'alter publication supabase_realtime add table cp_events;',
 'alter publication supabase_realtime add table cp_posts;',
 'alter publication supabase_realtime add table cp_materials;',
@@ -4504,7 +4519,7 @@ function bind(){
     S.cfg.mode=(url&&key)?'supabase':'local';
     saveCfg(); _client=null; S.data={events:null,posts:null,mats:null};
     $$('#modePick button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode')===S.cfg.mode); });
-    ensureView().then(function(){ toast(S.cfg.mode==='supabase'?'已连接':'已保存'); bgmCloudPull(); startRealtime(); });
+    ensureView().then(function(){ toast(S.cfg.mode==='supabase'?'已连接':'已保存'); bgmCloudPull(); stopAudioCloudPull(); startRealtime(); });
   });
   if($('#setEp')) $('#setEp').addEventListener('change',function(e){
     var v=String(e.target.value||'').trim();
@@ -5048,6 +5063,51 @@ function stopAudioSet(city,obj){
   var m=stopAudioMap();
   if(obj) m[city]=obj; else delete m[city];
   stopAudioSave(m); renderStopRows();
+  stopAudioCloudPush(city,obj);        /* 顺手推到云端，别的设备才认 */
+}
+/* —— 地点音频云端同步（Supabase 表 cp_stop_audio）：换设备也认同一套 —— */
+var _staPulled=false;
+function stopAudioCloudOn(){ return S.cfg.mode==='supabase' && !!S.cfg.url && !!S.cfg.key; }
+function stopAudioCloudPush(city,obj){
+  if(!stopAudioCloudOn()) return;
+  try{
+    if(obj && obj.url && !/^idb:/i.test(String(obj.url))){
+      sb().from('cp_stop_audio').upsert({ city:city, url:String(obj.url), updated_at:new Date().toISOString() })
+        .then(function(r){ if(r&&r.error) throw new Error(r.error.message); })
+        .catch(function(e){
+          try{ console.warn('地点音频同步失败：',e&&e.message); }catch(_){}
+          if(S.me&&S.me.role==='admin') toast('地点音频没同步到云端：'+((e&&e.message)||''));
+        });
+    }else if(!obj){
+      sb().from('cp_stop_audio').delete().eq('city',city).catch(function(){});
+    }
+  }catch(e){}
+}
+/* 拉云端那一套；顺便把本机已有、云端还缺的补上去（老数据不用重新传）*/
+function stopAudioCloudPull(){
+  if(!stopAudioCloudOn()) return Promise.resolve(false);
+  var m0=stopAudioMap();
+  return sb().from('cp_stop_audio').select('city,url').then(function(res){
+    if(res&&res.error) throw new Error(res.error.message);
+    var rows=res.data||[], m=stopAudioMap(), ch=false, have={};
+    rows.forEach(function(r){
+      var c=String(r.city||''), u=String(r.url||'');
+      if(!c||!u||/^idb:/i.test(u)) return;
+      have[c]=1;
+      var cur=m[c];
+      if(!cur||cur.url!==u){ m[c]={url:u}; ch=true; }
+    });
+    if(ch){ stopAudioSave(m); renderStopRows(); }
+    /* 本机有、云端没有的（只推真地址，本机媒体库的推不上去）*/
+    if(S.me&&S.me.role==='admin'){
+      Object.keys(m0).forEach(function(c){
+        var it=m0[c];
+        if(!have[c] && it&&it.url && !/^idb:/i.test(String(it.url))) stopAudioCloudPush(c,it);
+      });
+    }
+    _staPulled=true;
+    return ch;
+  }).catch(function(err){ try{ console.warn('地点音频拉取失败：',err&&err.message); }catch(e){} _staPulled=true; return false; });
 }
 function bindStopSettings(){
   var box=$('#stopRows'), fi=$('#stopFile');
@@ -5327,6 +5387,7 @@ function boot(){
   initToTop();
   bgmPaint();
   bgmCloudPull();          /* 线上模式：把云端的歌单拉回来 */
+  stopAudioCloudPull();    /* 地点音频也拉一次，换设备才不会一片空白 */
   if(S.view==='talk') renderTalk();
   /* 实时同步：Realtime 负责“马上到”，下面的低频探针只做兜底 */
   setTimeout(startRealtime,1200);
