@@ -3982,6 +3982,8 @@ function bindForm(kind,item){
           toast('这条小红书没取到（笔记可能被删、私密，或链接不是 App 里复制的那种）：手动选一张');
         }else if(need==='douyin_fail'){
           toast('没从抖音拿到封面：用 App 里「分享 → 复制链接」那种 v.douyin.com 链接最稳，或手动选一张');
+        }else if(need==='bili_fail'){
+          toast('没从 B站拿到封面：换成 https://www.bilibili.com/video/BV… 这种完整长链接再试一次（短链有时取不到），或手动选一张');
         }else{
           toast('没取到封面：这个链接不给封面图（或要登录才能看），手动选一张吧');
         }
