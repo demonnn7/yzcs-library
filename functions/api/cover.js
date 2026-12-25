@@ -328,7 +328,8 @@ function refFor(u) {
   if (/xhscdn\.com/i.test(u)) return 'https://www.xiaohongshu.com/';
   if (/douyinpic|byteimg/i.test(u)) return 'https://www.douyin.com/';
   if (/doubanio/i.test(u)) return 'https://www.douban.com/';
-  if (/hdslb\.com/i.test(u)) return 'https://www.bilibili.com/';
+  /* B站图床反过来：带 referer 就 403，必须不带（实测空 referer 200） */
+  if (/hdslb\.com/i.test(u)) return '';
   if (/sinaimg\.cn/i.test(u)) return 'https://weibo.com/';
   try {
     return new URL(u).origin + '/';
@@ -360,7 +361,10 @@ async function persist(env, u, force) {
     const timer = setTimeout(() => ac.abort(), 8000);
     let r;
     try {
-      r = await fetch(u, { signal: ac.signal, headers: { 'user-agent': UA_PC, referer: refFor(u) } });
+      const hh = { 'user-agent': UA_PC };
+      const rf = refFor(u);
+      if (rf) hh.referer = rf;
+      r = await fetch(u, { signal: ac.signal, headers: hh });
     } finally {
       clearTimeout(timer);
     }
@@ -391,6 +395,7 @@ export async function onRequest(context) {
   const u = new URL(request.url);
   let target = (u.searchParams.get('url') || '').trim();
   let ck = (u.searchParams.get('ck') || '').trim();
+  let saveT = (u.searchParams.get('save') || '').trim();
   const debug = u.searchParams.get('debug') === '1';
 
   if (request.method === 'POST') {
@@ -398,7 +403,16 @@ export async function onRequest(context) {
       const b = await request.json();
       if (b && b.url) target = String(b.url).trim();
       if (b && b.ck) ck = String(b.ck).trim();
+      if (b && b.save) saveT = String(b.save).trim();
     } catch (e) {}
+  }
+
+  /* 前端自己取到的图（B站封面是浏览器用自己的 IP 通过 JSONP 拿的）交回来存 R2，
+     换个永久地址 —— B站图床 i*.hdslb.com 带 referer 会 403，存进来才不会裂 */
+  if (saveT) {
+    if (!/^https?:\/\//i.test(saveT)) return json({ cover: '', err: 'bad save' }, 400);
+    const perm = await persist(env, saveT, true);
+    return json({ cover: perm || '' }, 200, 86400);
   }
   /* 设置页用它显示「云端微博 cookie 配没配」 */
   if (u.searchParams.get('probe') === '1') {
@@ -442,10 +456,10 @@ export async function onRequest(context) {
   } catch (e) {}
 
   // ---------- 1) B站（含 b23.tv 短链 / av 号） ----------
-  /* 重要的坑：Cloudflare 的出口 IP 访问 www.bilibili.com 和 api.bilibili.com 会被风控
-     （www 返回 412 空页、接口返回空），但 m.bilibili.com 的移动版页面不拦，
-     而且 meta og:image 就是视频封面 —— 所以先走移动页，接口和 PC 页只当兜底。 */
-  if (/bilibili\.com$|b23\.tv$|bili2233\.cn$|hdslb\.com$/i.test(host)) {
+  /* 最大的坑：B站是**按 UA 拦**的，跟 IP 关系不大（实测同一台机器、同一 IP：
+     Chrome / Safari / Googlebot 的 UA 一律回 HTTP 412 空页，换 okhttp / Dalvik 这类
+     非浏览器 UA 立刻 200 并有完整 JSON）。所以这里绝不能带浏览器 UA。 */
+  if (/bilibili\.com$|b23\.tv$|bili2233\.cn$/i.test(host)) {
     platform = 'bilibili';
     let real = target;
     if (/b23\.tv$|bili2233\.cn$/i.test(host)) {
@@ -455,39 +469,33 @@ export async function onRequest(context) {
     const bv = /(BV[0-9A-Za-z]{10})/.exec(real);
     const av = /\/video\/av(\d+)/i.exec(real);
     const vid = bv ? bv[1] : av ? 'av' + av[1] : '';
-    /* 1a) 移动版页面（最稳） */
     if (vid) {
-      const mh = await grab('https://m.bilibili.com/video/' + vid, 8000, '', UA, {
-        referer: 'https://m.bilibili.com/',
-        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'accept-language': 'zh-CN,zh;q=0.9',
-      });
-      cover = pickCover(mh) || pickFromState(mh);
-      mark('mv:' + (cover ? 'ok' : 'empty(' + (mh ? mh.length : 0) + ')'));
-    }
-    /* 1b) 官方接口（本机 IP 能过，Cloudflare 上大概率被拦，留着兜底） */
-    if (!cover && vid) {
-      const bvk = buvid();
       const api = bv
         ? 'https://api.bilibili.com/x/web-interface/view?bvid=' + bv[1]
         : 'https://api.bilibili.com/x/web-interface/view?aid=' + av[1];
-      const t = await grab(api, 7000, bvk, UA_PC, {
-        referer: 'https://www.bilibili.com/',
-        origin: 'https://www.bilibili.com',
-      });
-      try {
-        const j = JSON.parse(t);
-        cover = (j && j.data && j.data.pic) || '';
-      } catch (e) {}
-      mark('api:' + (cover ? 'ok' : 'empty'));
+      const uas = ['okhttp/4.9.0', 'Dalvik/2.1.0 (Linux; U; Android 12)', 'BiliApp/7.0.0'];
+      for (const ua of uas) {
+        const t = await grab(api, 7000, '', ua, { accept: 'application/json, text/plain, */*' });
+        try {
+          const j = JSON.parse(t);
+          cover = (j && j.data && j.data.pic) || '';
+        } catch (e) {}
+        mark('api:' + (cover ? 'ok' : 'no'));
+        if (cover) break;
+      }
+      /* 接口实在不行再看一眼移动版页面（这条路上限不高，纯兜底） */
+      if (!cover) {
+        const mh = await grab('https://m.bilibili.com/video/' + vid, 6000, '', UA, {
+          referer: 'https://m.bilibili.com/',
+        });
+        cover = pickCover(mh) || pickFromState(mh);
+        mark('mv:' + (cover ? 'ok' : 'empty(' + (mh ? mh.length : 0) + ')'));
+      }
     }
-    /* 1c) PC 视频页 */
-    if (!cover && vid) {
-      const h = await grab('https://www.bilibili.com/video/' + vid, 8000, buvid(), UA_PC, {
-        referer: 'https://www.bilibili.com/',
-      });
-      cover = pickFromState(h) || pickCover(h);
-      mark('page:' + (cover ? 'ok' : 'empty(' + (h ? h.length : 0) + ')'));
+    if (!cover) {
+      const out = { cover: '', platform: 'bilibili', need: 'bili_fail' };
+      if (debug) out.tried = tried;
+      return json(out, 200, 600);
     }
   }
 
