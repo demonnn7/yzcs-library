@@ -41,7 +41,7 @@ const SB_KEY = 'sb_publishable_0UyEOd81rjua16WpqPNmZg_lem9KImh';
 async function edgeGet(target, ua) {
   try {
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), 6000);
+    const timer = setTimeout(() => ac.abort(), 28000);
     let r;
     try {
       r = await fetch(
@@ -58,11 +58,18 @@ async function edgeGet(target, ua) {
     } finally {
       clearTimeout(timer);
     }
-    if (!r.ok) return null;
+    if (!r.ok) {
+      console.log('[edgeGet] http', r.status);
+      return null;
+    }
     const j = await r.json();
-    if (!j || !j.ok) return null;
+    if (!j || !j.ok) {
+      console.log('[edgeGet] notok', JSON.stringify(j && { ok: j.ok, err: j.err }).slice(0, 200));
+      return null;
+    }
     return { body: String(j.body || ''), status: j.status || 0 };
   } catch (e) {
+    console.log('[edgeGet] throw', String((e && e.message) || e));
     return null;
   }
 }
@@ -97,7 +104,8 @@ async function rpcGet(target, ua) {
 
 async function sbGet(target, ua) {
   /* 只走 Edge Function。数据库 pg_net 那条路在当前项目里后台进程不起
-     （net.http_request_queue 永远是空的），试它只会白等 8 秒，所以不用。 */
+     （net.http_request_queue 永远是空的），试它只会白等 8 秒，所以不用。
+ */
   return await edgeGet(target, ua);
 }
 
@@ -744,14 +752,9 @@ export async function onRequest(context) {
     if (sr0 && sr0.body) cover = xhsCover(sr0.body);
     mark('sb:' + (cover ? 'ok' : sr0 ? 'no(' + sr0.body.length + ')' : 'unavail'));
 
-    if (!cover) {
-      if (/^xhslink\.com$/i.test(host)) {
-        real = await expandShort(target);
-        mark('short:' + (real !== target ? 'ok' : 'same'));
-        const sr1 = await sbGet(real, UA);
-        if (sr1 && sr1.body) cover = xhsCover(sr1.body);
-        mark('sb2:' + (cover ? 'ok' : sr1 ? 'no(' + sr1.body.length + ')' : 'unavail'));
-      }
+    if (!cover && /^xhslink\.com$/i.test(host)) {
+      real = await expandShort(target);
+      mark('short:' + (real !== target ? 'ok' : 'same'));
     }
     if (!cover) {
       /* 最后一条：本机直连（手机 UA 才带 __INITIAL_STATE__，PC UA 只有 38KB 壳页） */
