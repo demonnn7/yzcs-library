@@ -35,9 +35,10 @@ async function grabFull(url, ms, cookie, ua, extra) {
       signal: ac.signal,
       redirect: 'follow',
       headers: {
-        'user-agent': ua || UA,
         accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
         'accept-language': 'zh-CN,zh;q=0.9',
+        /* ua 传 null 表示「一个 UA 头都不发」，有些站只按 UA 拦，这样能混过去 */
+        ...(ua === null ? {} : { 'user-agent': ua || UA }),
         ...(cookie ? { cookie } : {}),
         ...(extra || {}),
       },
@@ -51,11 +52,12 @@ async function grabFull(url, ms, cookie, ua, extra) {
             ? [r.headers.get('set-cookie')]
             : [];
     } catch (e) {}
-    if (!r.ok) return { t: '', sc: sc || [] };
-    const t = await r.text();
-    return { t: t.length > 400000 ? t.slice(0, 400000) : t, sc: sc || [] };
+    const txt = await r.text();
+    const t = txt.length > 400000 ? txt.slice(0, 400000) : txt;
+    /* 非 2xx 时 t 留空（调用方按「没拿到」处理），但状态码和开头 300 字留着，方便 debug 查原因 */
+    return { t: r.ok ? t : '', sc: sc || [], st: r.status, raw: r.ok ? '' : t.slice(0, 300) };
   } catch (e) {
-    return { t: '', sc: [] };
+    return { t: '', sc: [], st: 0, raw: String((e && e.message) || e).slice(0, 120) };
   } finally {
     clearTimeout(timer);
   }
@@ -430,6 +432,28 @@ export async function onRequest(context) {
       0
     );
   }
+  /* 诊断用：?raw=<任意地址>&ua=<UA 或 none> —— 直接返回这一步的状态码和响应开头，
+     用来分辨「被 UA 拦（412）」还是「网段被拦（0 / 超时）」。平时不会用到。 */
+  const rawT = u.searchParams.get('raw');
+  if (rawT) {
+    if (!/^https?:\/\//i.test(rawT)) return json({ err: 'bad raw' }, 400);
+    const uaP = u.searchParams.get('ua');
+    const useUa = uaP === 'none' ? null : uaP || 'okhttp/4.9.0';
+    const t0 = Date.now();
+    const rr = await grabFull(rawT, 10000, '', useUa, { accept: '*/*' });
+    return json(
+      {
+        status: rr.st,
+        len: (rr.t || '').length,
+        head: (rr.t ? rr.t : rr.raw || '').slice(0, 240),
+        ua: useUa === null ? '(none)' : useUa,
+        ms: Date.now() - t0,
+      },
+      200,
+      0
+    );
+  }
+
   if (!/^https?:\/\//i.test(target)) return json({ cover: '', err: 'bad url' }, 400);
 
   /* 带 cookie 的结果不进公共缓存（每个人 cookie 不一样）；v= 是缓存版本号，
@@ -448,6 +472,7 @@ export async function onRequest(context) {
   let platform = 'generic';
   let forceR2 = false;
   const tried = [];
+  const raws = [];
   const mark = (s) => tried.push(s);
 
   let host = '';
@@ -473,14 +498,27 @@ export async function onRequest(context) {
       const api = bv
         ? 'https://api.bilibili.com/x/web-interface/view?bvid=' + bv[1]
         : 'https://api.bilibili.com/x/web-interface/view?aid=' + av[1];
-      const uas = ['okhttp/4.9.0', 'Dalvik/2.1.0 (Linux; U; Android 12)', 'BiliApp/7.0.0'];
-      for (const ua of uas) {
-        const t = await grab(api, 7000, '', ua, { accept: 'application/json, text/plain, */*' });
+      const appApi = bv
+        ? 'https://app.bilibili.com/x/v2/view?bvid=' + bv[1]
+        : 'https://app.bilibili.com/x/v2/view?aid=' + av[1];
+      /* 四条组合都试一遍：换 UA、带 buvid3、干脆不发 UA、换 App 网关。
+         每条都把状态码记下来，debug 里一眼能看出到底是被 UA 拦还是被网段拦。 */
+      const plan = [
+        ['api1', api, 'okhttp/4.9.0', ''],
+        ['api2', api, 'okhttp/4.9.0', buvid()],
+        ['api3', api, null, ''],
+        ['api4', appApi, 'okhttp/4.9.0', ''],
+      ];
+      for (const it of plan) {
+        const rr = await grabFull(it[1], 7000, it[3], it[2], {
+          accept: 'application/json, text/plain, */*',
+        });
         try {
-          const j = JSON.parse(t);
+          const j = JSON.parse(rr.t);
           cover = (j && j.data && j.data.pic) || '';
         } catch (e) {}
-        mark('api:' + (cover ? 'ok' : 'no'));
+        mark(it[0] + ':' + (cover ? 'ok' : 's' + rr.st + '/' + (rr.t ? rr.t.length : 0)));
+        if (!cover && debug && rr.raw) raws.push(it[0] + '|' + rr.st + '|' + rr.raw.slice(0, 90));
         if (cover) break;
       }
       /* 接口实在不行再看一眼移动版页面（这条路上限不高，纯兜底） */
@@ -494,7 +532,10 @@ export async function onRequest(context) {
     }
     if (!cover) {
       const out = { cover: '', platform: 'bilibili', need: 'bili_fail' };
-      if (debug) out.tried = tried;
+      if (debug) {
+        out.tried = tried;
+        if (raws.length) out.raws = raws;
+      }
       return json(out, 200, 600);
     }
   }
