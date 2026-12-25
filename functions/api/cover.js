@@ -293,7 +293,14 @@ function weiboHtmlCover(html) {
 // 微博图床降质：large / orj1080 等原图换 690 宽
 // （以前换 orj360，只有 360 宽，时间线大图里放大就糊；mw690 约 120KB，清晰度和流量平衡）
 function lowPic(u) {
-  return String(u || '').replace(
+  u = String(u || '');
+  /* 小红书图床默认给的是 w/240 的小预览（15KB，看不清），抬到 720 宽、q/80 约 80KB，
+     既能当封面看清，又不吃 R2 空间。H5_DTL 那个 !rnh5jpg 原图地址实测 503，不能用。 */
+  if (/rednotecdn|xhscdn\.com|sns-webpic/i.test(u)) {
+    if (/imageView2/i.test(u)) return u.replace(/\/w\/\d+/, '/w/720').replace(/\/q\/\d+/, '/q/80');
+    return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'imageView2/2/w/720/format/jpg/q/80';
+  }
+  return u.replace(
     /\/(large|orj1080|orj360|mw2000|mw1024|big|bmiddle|thumb3000|thumbnail|thumb150|small)\//,
     '/mw690/'
   );
@@ -725,27 +732,29 @@ export async function onRequest(context) {
     }
   }
 
-  // ---------- 4) 小红书：官方 sec_server 会拦服务端抓取，带 xsec_token 的分享链也躲不过 ----------
+  // ---------- 4) 小红书：只有带 xsec_token 的地址才给笔记内容 ----------
   if (!cover && /xiaohongshu\.com$|xhslink\.com$/i.test(host)) {
     platform = 'xhs';
+    /* 关键：短链必须让 Supabase 那边自己跟随跳转。
+       Cloudflare 这边跟随会丢 xsec_token，换来的只是 10KB 空壳页；
+       那边跟出来的地址带 token，能拿到 150KB，封面就在 imageList 里。
+       2026-12 实测：带 token 的地址 sb:ok，不带 token 的 explore/<id> 只有登录墙。 */
     let real = target;
-    if (/^xhslink\.com$/i.test(host)) {
-      real = await expandShort(target);
-      mark('short:' + (real !== target ? 'ok' : 'same'));
-    }
-    /* 小红书对 Cloudflare 出口只给 10KB 壳页（正常 80KB+，数据在 __INITIAL_STATE__ 里），
-       所以先让 Supabase 数据库去抓 —— 一次请求就有结果，比本地先试一遍快得多。 */
-    const sr = await sbGet(real, UA);
-    if (sr && sr.body) {
-      cover = xhsCover(sr.body);
-      if (!cover) {
-        const c0 = pickCover(sr.body);
-        if (c0 && !/picasso-static|fe-platform|\/404\//i.test(c0)) cover = c0;
+    const sr0 = await sbGet(real, UA);
+    if (sr0 && sr0.body) cover = xhsCover(sr0.body);
+    mark('sb:' + (cover ? 'ok' : sr0 ? 'no(' + sr0.body.length + ')' : 'unavail'));
+
+    if (!cover) {
+      if (/^xhslink\.com$/i.test(host)) {
+        real = await expandShort(target);
+        mark('short:' + (real !== target ? 'ok' : 'same'));
+        const sr1 = await sbGet(real, UA);
+        if (sr1 && sr1.body) cover = xhsCover(sr1.body);
+        mark('sb2:' + (cover ? 'ok' : sr1 ? 'no(' + sr1.body.length + ')' : 'unavail'));
       }
     }
-    mark('sb:' + (cover ? 'ok' : sr ? 'no(' + sr.body.length + ')' : 'unavail'));
     if (!cover) {
-      /* 兜底：边缘直连（PC UA 只给 38KB 壳页，手机 UA 才带数据） */
+      /* 最后一条：本机直连（手机 UA 才带 __INITIAL_STATE__，PC UA 只有 38KB 壳页） */
       const h = await grab(real, 9000, '', UA, {
         referer: 'https://www.xiaohongshu.com/',
         accept: XHS_H.accept,
@@ -816,6 +825,11 @@ export async function onRequest(context) {
   }
   if (platform === 'bilibili') {
     cover = biliPic(cover);
+    forceR2 = true;
+  }
+  /* 小红书：页面里给的是 http 的 w/240 小预览，换成 https 的 720 宽，再落 R2 */
+  if (platform === 'xhs' && cover) {
+    cover = lowPic(cover).replace(/^http:\/\//i, 'https://');
     forceR2 = true;
   }
   /* 抖音 / 豆瓣这类签名地址：存进 R2 换成永久地址，否则过两周就裂图 */
