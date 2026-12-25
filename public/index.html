@@ -2301,26 +2301,40 @@ function imgKindOf(b){
 /* —— HEIC 转码：浏览器自己解不开苹果的 HEIC 时，现场用 wasm 解成 WebP ——
    组件放在 vendor/libheif/ 里，只有真遇到 HEIC 才下载一次，平时不占任何流量 */
 var _heifMod=null, _heifLoading=null, _heifDead='';
+/* 先找自己站上的 vendor/libheif/（最快），没有就退回公共 CDN（同一份文件，版本锁死）*/
+var _heifSrcs=[
+  'vendor/libheif/libheif-bundle.js',
+  'https://cdn.jsdelivr.net/npm/libheif-js@1.18.2/libheif-wasm/libheif-bundle.js'
+];
 function loadHeif(){
   if(_heifMod) return Promise.resolve(_heifMod);
   if(_heifDead) return Promise.reject(new Error(_heifDead));
   if(_heifLoading) return _heifLoading;
-  _heifLoading=new Promise(function(res,rej){
-    var s=document.createElement('script');
-    s.src='vendor/libheif/libheif-bundle.js';
-    s.onload=function(){
-      try{
+  var tries=[];
+  function one(i){
+    if(i>=_heifSrcs.length){
+      _heifDead='转码组件加载失败（试过 '+tries.join(' 、 ')+'），先把 HEIC 转成 JPG 再传';
+      return Promise.reject(new Error(_heifDead));
+    }
+    return new Promise(function(res,rej){
+      var src=_heifSrcs[i], s=document.createElement('script');
+      s.src=src;
+      s.onload=function(){
+        /* 有的站点会拿首页 HTML 顶替不存在的文件，这种 onload 也会触发，得先验证 */
+        if(typeof window.libheif!=='function'){ rej(new Error('这个地址返回的不是脚本')); return; }
         Promise.resolve(window.libheif()).then(function(m){ _heifMod=m; res(m); })
-          .catch(function(){ _heifDead='转码组件没能启动，先把这张图转成 JPG 再传'; rej(new Error(_heifDead)); });
-      }catch(e){ _heifDead='转码组件没能启动，先把这张图转成 JPG 再传'; rej(new Error(_heifDead)); }
-    };
-    s.onerror=function(){ _heifDead='没找到转码组件（vendor/libheif/），先把 HEIC 转成 JPG 再传'; rej(new Error(_heifDead)); };
-    document.head.appendChild(s);
-  });
+          .catch(function(e){ rej(e); });
+      };
+      s.onerror=function(){ rej(new Error('加载不到')); };
+      document.head.appendChild(s);
+      tries.push(src);
+    }).catch(function(){ return one(i+1); });
+  }
+  _heifLoading=one(0);
   return _heifLoading;
 }
-function heicToBlob(file,maxSide){
-  toast('这张是 HEIC，正在现场转码…（第一次要先下个小组件，之后秒转）');
+function heicToBlob(file,maxSide,label){
+  toast('图片为 '+(label||'HEIC')+' 格式，转码中请稍等…');
   return loadHeif().then(function(m){
     return file.arrayBuffer().then(function(ab){
       var dec=new m.HeifDecoder();
@@ -2424,7 +2438,7 @@ function uploadImage(file){
     return fileHead(file).then(function(h){
       var k=imgKindOf(h);
       if(k!=='heic'&&k!=='heif') throw err;
-      return heicToBlob(file,1600);
+      return heicToBlob(file,1600,k==='heif'?'HEIF':'HEIC');
     });
   });
   if(S.cfg.mode!=='supabase' || !epOk) return pre.then(function(f2){ return shrinkToDataURL(f2,1400); });
@@ -2761,7 +2775,7 @@ function renderTimelineAxis(list){
   var years=Object.keys(groups).sort(function(a,b){ return S.tl.sort==='desc'?b-a:a-b; });
   var h='<div class="ax">', i=0;
   years.forEach(function(y){
-    h+='<div class="ax-y"><span>'+y+'</span></div>';
+    h+='<div class="ax-y" id="axY'+y+'"><span>'+y+'</span></div>';
     groups[y].forEach(function(e){
       var side=(i++%2===0)?'l':'r';
       var open=S.tl.openId===e.id;
@@ -4446,8 +4460,9 @@ function bind(){
     var y=b.getAttribute('data-tlyear');
     S.tl.year = S.tl.year===y?'':y;
     renderTimeline();
-    if(S.tl.year && S.mode==='card'){
-      var el=document.getElementById('ty'+y);
+    if(S.tl.year){
+      /* 卡片和轴两种模式都要跳到那一年 */
+      var el=document.getElementById(S.mode==='card'?('ty'+y):('axY'+y));
       if(el) el.scrollIntoView({behavior:'smooth',block:'start'});
     }
   });
@@ -5374,9 +5389,11 @@ function initToTop(){
 }
 
 /* ===== 数据实时同步：表一变就刷新（没开 Realtime 也有 20 秒兜底轮询） ===== */
-var SYNC={ ch:null, timer:null, sig:'', fullAt:0, errAt:0, lastAct:Date.now(), lastProbe:0 };
-var SYNC_MS=900000;       /* 一直待在页面上时：15 分钟才探一次（只是兜底） */
-var SYNC_IDLE_MS=120000;  /* 2 分钟没人动（滚、点、敲键盘）＝挂机，一次都不再请求 */
+var SYNC={ ch:null, timer:null, sig:'', fullAt:0, errAt:0, lastAct:Date.now(), lastProbe:0, ok:false };
+var SYNC_MS=30000;        /* 每 30 秒看一眼「该不该探」，真正发不发请求由下面的间隔决定 */
+var SYNC_LIVE_MS=300000;  /* Realtime 连着：5 分钟探一次就够（只是保险丝，新内容本来是秒到的） */
+var SYNC_DEAD_MS=45000;   /* Realtime 没连上：45 秒探一次，别人发帖半分钟内就能看到 */
+var SYNC_IDLE_MS=300000;  /* 5 分钟没人动（滚、点、敲键盘）＝挂机，一次都不再请求；一动就立刻补一次 */
 var SYNC_GAP_MS=60000;    /* 切回来时最多 1 分钟探一次，来回切标签不会反复问 */
 var SYNC_FULL_MS=21600000;/* 6 小时才强制整取一次，兜住“只改内容、条数没变”的编辑 */
 
@@ -5385,6 +5402,7 @@ function markAct(){
   var idle=(Date.now()-SYNC.lastAct)>SYNC_IDLE_MS;
   SYNC.lastAct=Date.now();
   if(idle){ SYNC.lastProbe=0; syncTick(true); }   /* 挂机回来的第一下一定要探，不被间隔保护挡掉 */
+  else if(Date.now()-SYNC.lastProbe>60000) syncTick();
 }
 ['pointerdown','keydown','wheel','touchstart','scroll'].forEach(function(ev){
   window.addEventListener(ev,markAct,{passive:true});
@@ -5438,6 +5456,7 @@ function softReloadTalk(){
 }
 function stopRealtime(){
   if(SYNC.ch){ try{ sb().removeChannel(SYNC.ch); }catch(e){} SYNC.ch=null; }
+  SYNC.ok=false;
 }
 function startRealtime(){
   if(S.cfg.mode!=='supabase') { stopRealtime(); return; }
@@ -5452,7 +5471,11 @@ function startRealtime(){
     });
     ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'cp_talk'},function(){ softReloadTalk(); })
          .on('postgres_changes',{event:'*',schema:'public',table:'cp_talk_c'},function(){ softReloadTalk(); });
-    ch.subscribe(function(st){ if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){ /* 没开 Realtime 也没关系，轮询兜底 */ } });
+    ch.subscribe(function(st){
+      /* 连上了就靠它秒推，探针放到 5 分钟；断了/没开就回到 45 秒兜底，不至于长时间看不到新帖 */
+      if(st==='SUBSCRIBED') SYNC.ok=true;
+      else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED') SYNC.ok=false;
+    });
     SYNC.ch=ch;
   }catch(e){}
 }
@@ -5485,6 +5508,7 @@ function syncTick(force){
     if((now-SYNC.lastProbe)<SYNC_GAP_MS) return;          /* 刚探过：来回切标签不重复问 */
   }else{
     if((now-SYNC.lastAct)>SYNC_IDLE_MS) return;           /* 挂机中：一次请求都不发 */
+    if((now-SYNC.lastProbe)<(SYNC.ok?SYNC_LIVE_MS:SYNC_DEAD_MS)) return;  /* 按 Realtime 状态决定探针间隔 */
   }
   SYNC.lastProbe=now;
   if(!SYNC.sig || (now-SYNC.fullAt)>SYNC_FULL_MS){
@@ -6294,6 +6318,14 @@ body:has(#bgmBar[hidden]) #toTop{bottom:16px}
 .in-white.on{opacity:1}
 .in-flash{position:fixed;inset:0;z-index:126;background:#FFFDF6;opacity:0;pointer-events:none;
   transition:opacity .55s linear}
+/* 结尾那束光：不放在掌机屏幕里（那里会被裁掉），而是整页的一层，从画面正中涨到盖住全屏 */
+.in-glowfull{position:fixed;left:50%;top:46%;z-index:125;pointer-events:none;opacity:0;
+  width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;border-radius:50%;
+  transform:scale(.015);transform-origin:50% 50%;
+  background:radial-gradient(circle closest-side,#FFFDF6 0%,#FFFDF6 44%,rgba(255,251,238,.94) 62%,
+    rgba(255,246,214,.62) 78%,rgba(255,240,196,0) 100%);
+  transition:transform 1.05s cubic-bezier(.38,0,.62,1),opacity .3s linear}
+.in-glowfull.on{opacity:1;transform:scale(1)}
 .in-flash.on{opacity:1}
 
 /* 开始门 */
@@ -6665,6 +6697,7 @@ body:has(#bgmBar[hidden]) #toTop{bottom:16px}
     </div>
     <div class="in-keysrow"><span><i>←→</i> 移动</span><span><i>A/B</i> 跳跃</span></div>
   </div>
+  <div class="in-glowfull" id="inGlowFull"></div>
   <div class="in-flash" id="inFlash"></div>
 
   <div class="in-chap" id="inChap">
@@ -7626,7 +7659,10 @@ function drawBoy(x,y,C,f){
   var snow=[], sparks=[], dust=[], rockets=[], shocks=[], snowOn=false, lightOn=false, flash=0, fireOn=false;
   var popOn=false, popTick=0, jumpOpened=false;
 
-  function stopAt(x){ for(var i=0;i<STOPS.length;i++){ if(Math.abs(x-STOPS[i].x)<38) return STOPS[i]; } return null; }
+  /* 每一站占了前后各 96px 的景，走到「刚进景里 1/4」的位置就算到达（往回走时同理）。
+     62 是安全上限：两站相距 140，62×2=124 不会串站 */
+  var ENTER_R=62, EXIT_R=70;
+  function stopAt(x){ for(var i=0;i<STOPS.length;i++){ if(Math.abs(x-STOPS[i].x)<ENTER_R) return STOPS[i]; } return null; }
   function worldEnd(){ return STOPS[STOPS.length-1].x+116; }
   function camTarget(){ return Math.max(0,Math.min(worldEnd()-W*0.52, pair.x-W*0.32)); }
 
@@ -7742,7 +7778,7 @@ function drawBoy(x,y,C,f){
 
     var s=stopAt(pair.x);
     if(s&&s!==curStop){ curStop=s; onEnter(s); }
-    else if(curStop&&Math.abs(pair.x-curStop.x)>52){ curStop=null; }
+    else if(curStop&&Math.abs(pair.x-curStop.x)>EXIT_R){ curStop=null; }
 
     /* 顶箱子（一次跳跃只开一个，并排的两只依次来） */
     var headY=G-37-pair.jy;
@@ -8246,18 +8282,21 @@ function drawBoy(x,y,C,f){
     markIntroDone();
     try{ document.documentElement.classList.remove('intro-pre'); }catch(e){}
     var g=$('inGlow'); if(g) g.classList.add('big');
+    var gf=$('inGlowFull'); if(gf) gf.classList.add('on');   /* 整页那束光：从掌机处涨满整个屏幕 */
     var f=$('inFlash');
     beep(1040,0.5,0.05);
-    setTimeout(function(){ if(f) f.classList.add('on'); },560);
+    setTimeout(function(){ if(f) f.classList.add('on'); },900);
     setTimeout(function(){
       intro.classList.add('done');
       document.body.classList.remove('intro-on');
       try{ if(f&&!document.body.contains(f)) document.body.appendChild(f); }catch(e){}
+      try{ if(gf&&!document.body.contains(gf)) document.body.appendChild(gf); }catch(e){}
       try{ if(!location.hash) location.hash='#/'; }catch(e){}
-    },1360);
-    setTimeout(function(){ intro.style.display='none'; },2060);
-    setTimeout(function(){ if(f) f.classList.remove('on'); },2400);
-    setTimeout(function(){ if(f) f.style.display='none'; },3100);
+    },1600);
+    setTimeout(function(){ intro.style.display='none'; },2350);
+    setTimeout(function(){ if(f) f.classList.remove('on'); },2700);
+    setTimeout(function(){ if(f) f.style.display='none'; },3450);
+    setTimeout(function(){ if(gf){ gf.classList.remove('on'); gf.style.display='none'; } },3450);
   }
 
   /* ---------- 重新开启：回到序章开头 ---------- */
@@ -8305,6 +8344,7 @@ function drawBoy(x,y,C,f){
     var gl=$('inGlow'); if(gl) gl.classList.remove('on','big');
     var ln=$('inLine'); if(ln) ln.classList.remove('on');
     var fl=$('inFlash'); if(fl){ fl.classList.remove('on'); fl.style.display='none'; }
+    var gf0=$('inGlowFull'); if(gf0){ gf0.classList.remove('on'); gf0.style.display='none'; }
     var hud=$('inTopTxt'); if(hud) hud.textContent='READY';
     var slot=$('inSlot'); if(slot) slot.classList.remove('flash');
     var coin=$('inCoin'); if(coin) coin.classList.remove('drop');
