@@ -278,6 +278,7 @@ a{color:inherit;text-decoration:none}
 .ecard.has-cover{display:grid;grid-template-columns:302px 1fr;align-items:stretch}
 .ecard.has-cover .ecover{aspect-ratio:auto;height:100%;min-height:198px}
 .imgcount{position:absolute;right:12px;bottom:12px;z-index:1;font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(10,12,16,.55);color:#fff;backdrop-filter:blur(6px)}
+.imgcount.lft{left:12px;right:auto}
 .ebody{padding:20px 24px 21px}
 .ehead{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:9px}
 .edate{font-family:var(--num);font-size:14.5px;color:var(--ink3);letter-spacing:.04em}
@@ -357,6 +358,13 @@ a{color:inherit;text-decoration:none}
 .mabox{position:relative;aspect-ratio:4/3;background:var(--bg2);overflow:hidden}
 .mabox img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .mabadge{position:absolute;left:8px;top:8px;z-index:3;font-size:10px;letter-spacing:.08em;
+  padding:2px 7px;border-radius:6px;background:rgba(10,12,18,.6);color:#FFF6E2}
+/* 物料卡右下角的「打开链接」小门 + 左下角的多图张数 */
+.malink{position:absolute;right:8px;bottom:8px;z-index:3;width:26px;height:26px;display:grid;place-items:center;
+  border-radius:8px;background:rgba(10,12,18,.62);color:#FFF6E2;font-size:13px;line-height:1;text-decoration:none;
+  border:2px solid rgba(255,246,226,.4);transition:.18s}
+.malink:hover{background:var(--acc);border-color:var(--acc);color:#fff;transform:translateY(-1px)}
+.mcount{position:absolute;left:8px;bottom:8px;z-index:3;font-size:10px;letter-spacing:.06em;
   padding:2px 7px;border-radius:6px;background:rgba(10,12,18,.6);color:#FFF6E2}
 .mabody{padding:9px 11px 10px;display:flex;flex-direction:column;gap:3px;border-top:1px solid var(--line)}
 .mabody b{font-family:var(--serif);font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1122,6 +1130,20 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
   vertical-align:bottom;max-width:210px}
 .libgo .lgn{color:var(--ink);font-weight:600}
 #fLinks2 .linkrow{margin-bottom:7px}
+/* 事件里每条链接：上排名称+地址，下排「按链接取封面」和已取到的缩略图 */
+.lkrow{display:block;margin-bottom:11px}
+.lkrow1{display:flex;gap:7px}
+.lkrow1 .inp{flex:1;min-width:0}
+.lkrow2{display:flex;align-items:center;gap:10px;margin-top:7px;flex-wrap:wrap}
+.lkbtn{border:1px dashed var(--line2);border-radius:7px;padding:4px 10px;background:var(--card);color:var(--ink2)}
+.lkbtn:hover{border-color:var(--ink2);color:var(--ink)}
+.lkbtn[disabled]{opacity:.55;cursor:default}
+.lcov{position:relative;display:inline-flex}
+.lcov img{height:36px;width:auto;min-width:58px;max-width:132px;object-fit:cover;border-radius:5px;
+  border:2px solid var(--line);display:block;background:var(--bg2)}
+.lcovx{position:absolute;top:-6px;right:-6px;width:17px;height:17px;border-radius:50%;border:0;padding:0;
+  background:#3A3344;color:#FFF6E2;font-size:11px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.lcovhint{font-size:10.5px;color:var(--ink3);opacity:.85}
 .libchip.on{background:var(--y);color:#2A1F0B;border-color:var(--line);box-shadow:2px 2px 0 var(--line)}
 .libchip.on .bx{background:var(--line)}
 .libchip.on .c{opacity:.65}
@@ -2766,12 +2788,19 @@ function renderTimelineCards(list){
     groups[y].forEach(function(e){
       var tc='var(--line2)', imgs=(e.images||[]).filter(Boolean);
       var links=(e.links||[]).filter(function(l){return l&&l.url;}), tags=[];
+      /* 没配图的时候，用链接自己取的封面占同一个位置 */
+      var lcov='';
+      links.forEach(function(l){ if(!lcov && l.cover) lcov=String(l.cover||''); });
+      var cover=imgs[0]||(lcov?lowPicUrl(lcov):'');
+      var fromLink=!imgs.length && !!cover;
       h+='<article class="ev" data-id="'+esc(e.id)+'"><div class="rail"><span class="dot" style="--tc:'+tc+'"></span></div>'+
-        '<div class="ecard'+(imgs.length?' has-cover':'')+'" data-open="event:'+esc(e.id)+'" tabindex="0" role="button">'+
+        '<div class="ecard'+(cover?' has-cover':'')+'" data-open="event:'+esc(e.id)+'" tabindex="0" role="button">'+
         (meIsAdmin()?'<button class="edx" type="button" data-editink="events:'+esc(e.id)+'" title="修改这条">✎</button><button class="delx" type="button" data-delink="events:'+esc(e.id)+'" title="删除这条">×</button>':'');
-      if(imgs.length){
-        h+='<div class="ecover"><img src="'+esc(imgs[0])+'" alt="事件配图" data-img="'+esc(e.id)+'" data-i="0" data-kind="events">';
+      if(cover){
+        h+='<div class="ecover"><img src="'+esc(cover)+'" alt="事件封面" '+
+          (fromLink?'':'data-img="'+esc(e.id)+'" data-i="0" data-kind="events"')+'>';
         if(imgs.length>1) h+='<span class="imgcount">共 '+imgs.length+' 张</span>';
+        if(fromLink) h+='<span class="imgcount lft">链接封面</span>';
         h+='</div>';
       }
       h+='<div class="ebody"><div class="ehead"><time class="edate">'+shortDate(e.date)+'</time>'+
@@ -2779,10 +2808,11 @@ function renderTimelineCards(list){
         '<h3 class="etitle">'+hl(e.title)+'</h3>'+
         (e.content?'<p class="etext">'+hl(shorten(e.content,190))+'</p>':'');
       if(links.length){
+        /* 卡片上只做提示，真正能点的是点开详情后的那一排链接 */
         h+='<div class="elinks">'+links.map(function(l){
-          return '<a class="elink" href="'+esc(l.url)+'" target="_blank" rel="noopener" data-stop="1">'+
+          return '<span class="elink">'+
             '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 5h5v5M19 5l-7 7M9 5H5v14h14v-4"/></svg>'+
-            '<span>'+esc(shorten(l.label||l.url,20))+'</span></a>';
+            '<span>'+esc(shorten(l.label||l.url,20))+'</span></span>';
         }).join('')+'</div>';
       }
       if(tags.length){
@@ -3596,28 +3626,35 @@ function renderMats(){
   /* 不分「图片墙 / 视频卡 / 链接行」三块了：每份物料就是一张卡，有没有封面都占同样的格子 */
   var h='<div class="magrid">';
   list.forEach(function(m){
-    var first=arrJS(m.images)[0]||'';
+    var imgs=arrJS(m.images).filter(Boolean);
+    var first=imgs[0]||'';
     var isFile=/\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.url||'');
     var cover=first||String(m.cover||'').trim();
     if(cover) cover=lowPicUrl(cover);
-    var tag=(first?'图片':(isFile?'视频':(m.url?'链接':'记录')));
+    var link=String(m.url||'').trim();
+    var tag=(first?'图片':(isFile?'视频':(link?'链接':'记录')));
     var ops=meIsAdmin()
       ? '<button class="edx" type="button" data-editink="mats:'+esc(m.id)+'" title="修改这份">✎</button>'+
         '<button class="delx" type="button" data-delink="mats:'+esc(m.id)+'" title="删除这份">×</button>'
       : '';
+    /* 右下角那个 ↗：图片和链接一起填的时候，图也能看大图、链接也还能点走
+       （整张卡本身就是 <a> 的那种纯链接卡不用再放，链接不能套链接） */
+    var jump=(link&&cover)
+      ? '<a class="malink" href="'+esc(link)+'" target="_blank" rel="noopener" data-matlink="1" title="打开链接：'+esc(link)+'">↗</a>'
+      : '';
     var box='<div class="mabox">'+ops+'<span class="mabadge">'+tag+'</span>'+
       (cover
         ? '<img src="'+esc(cover)+'" alt="'+esc(m.title||'物料')+'" loading="lazy">'
-        : '<img src="'+ph(400,300,'#26313F','#4F93E0',isFile?'视频':(m.url?'链接':'图片'))+'" alt="">')+
-      '</div>';
+        : '<img src="'+ph(400,300,'#26313F','#4F93E0',isFile?'视频':(link?'链接':'图片'))+'" alt="">')+
+      (imgs.length>1?'<span class="mcount">共 '+imgs.length+' 张</span>':'')+
+      jump+'</div>';
     var cap='<div class="mabody"><b>'+esc(m.title||'未命名')+'</b><span>'+
-      esc(m.source||'')+(m.date?(m.source?' · ':'')+esc(m.date):'')+
-      (arrJS(m.images).length>1?' · '+arrJS(m.images).length+' 张':'')+'</span></div>';
-    if(first){
-      /* 有图：点开灯箱看大图 */
-      h+='<div class="macard" data-img="'+esc(m.id)+'" data-i="0" data-kind="mats">'+box+cap+'</div>';
-    }else if(m.url){
-      h+='<a class="macard" href="'+esc(m.url)+'" target="_blank" rel="noopener">'+box+cap+'</a>';
+      esc(m.source||'')+(m.date?(m.source?' · ':'')+esc(m.date):'')+'</span></div>';
+    if(cover){
+      /* 有图：点开灯箱，多图在灯箱里左右翻；图上那个 ↗ 单独跳链接 */
+      h+='<div class="macard" data-matopen="'+esc(m.id)+'" role="button" tabindex="0">'+box+cap+'</div>';
+    }else if(link){
+      h+='<a class="macard" href="'+esc(link)+'" target="_blank" rel="noopener">'+box+cap+'</a>';
     }else{
       h+='<div class="macard">'+box+cap+'</div>';
     }
@@ -3909,8 +3946,18 @@ function renderThumbs(){
 function renderLinks(){
   var box=$('#fLinks'); if(!box) return;
   box.innerHTML=S.draft.links.map(function(l,i){
-    return '<div class="linkrow"><input class="inp" data-li="'+i+'" data-k="label" placeholder="名称" value="'+esc(l.label||'')+'">'+
-      '<input class="inp" data-li="'+i+'" data-k="url" placeholder="https://" value="'+esc(l.url||'')+'"></div>';
+    return '<div class="lkrow">'+
+      '<div class="lkrow1">'+
+        '<input class="inp" data-li="'+i+'" data-k="label" placeholder="名称" value="'+esc(l.label||'')+'">'+
+        '<input class="inp" data-li="'+i+'" data-k="url" placeholder="https://" value="'+esc(l.url||'')+'">'+
+      '</div>'+
+      '<div class="lkrow2">'+
+        '<button class="linkmini lkbtn" type="button" data-lcov="'+i+'">按链接取封面</button>'+
+        (l.cover
+          ? '<span class="lcov"><img src="'+esc(l.cover)+'" alt="链接封面">'+
+            '<button type="button" class="lcovx" data-lcovrm="'+i+'" title="去掉封面">×</button></span>'
+          : '<span class="lcovhint">不取也行，卡片上那个图的位置会空着</span>')+
+      '</div></div>';
   }).join('');
 }
 function bindForm(kind,item){
@@ -3943,14 +3990,33 @@ function bindForm(kind,item){
     }
   }
   if(kind==='events'){
-    S.draft.links = item ? (item.links||[]).map(function(l){ return { label:l.label||'', url:l.url||'' }; }) : [];
-    if(!S.draft.links.length) S.draft.links=[{label:'',url:''}];
+    S.draft.links = item ? (item.links||[]).map(function(l){ return { label:l.label||'', url:l.url||'', cover:l.cover||'' }; }) : [];
+    if(!S.draft.links.length) S.draft.links=[{label:'',url:'',cover:''}];
     renderLinks();
-    $('#fAddLink').addEventListener('click',function(){ S.draft.links.push({label:'',url:''}); renderLinks(); });
+    $('#fAddLink').addEventListener('click',function(){ S.draft.links.push({label:'',url:'',cover:''}); renderLinks(); });
     $('#fLinks').addEventListener('input',function(ev){
       var t=ev.target;
       if(t.getAttribute('data-li')===null) return;
-      S.draft.links[+t.getAttribute('data-li')][t.getAttribute('data-k')]=t.value;
+      var i=+t.getAttribute('data-li'), k=t.getAttribute('data-k');
+      S.draft.links[i][k]=t.value;
+      /* 网址一改，之前那张封面就跟这条链接对不上了，清掉免得张冠李戴 */
+      if(k==='url' && S.draft.links[i].cover) S.draft.links[i].cover='';
+    });
+    /* 给某条链接单独取封面：走的是「物料馆按链接自动取封面」同一套接口 */
+    $('#fLinks').addEventListener('click',function(ev){
+      var rm=ev.target.closest('[data-lcovrm]');
+      if(rm){ S.draft.links[+rm.getAttribute('data-lcovrm')].cover=''; renderLinks(); return; }
+      var b=ev.target.closest('[data-lcov]'); if(!b) return;
+      var i=+b.getAttribute('data-lcov');
+      var u=String(S.draft.links[i].url||'').trim();
+      if(!/^https?:\/\//i.test(u)){ toast('先把这条链接的地址填上'); return; }
+      if(b.disabled) return;
+      b.disabled=true; b.textContent='取封面中…';
+      autoCoverFor(u).then(function(src){
+        if(src){ S.draft.links[i].cover=src; toast('封面取到了'); }
+        else { toast('这条没取到封面，可以先保存，卡片上就不放图'); }
+        renderLinks();
+      }).catch(function(){ renderLinks(); toast('取封面失败，稍后再试'); });
     });
   }
   renderThumbs();
@@ -4035,7 +4101,7 @@ function collectForm(kind){
       })(), perspectives:pv,
       images:S.draft.images.slice(),
       links:(S.draft.links||[]).filter(function(l){ return l.url&&l.url.trim(); })
-        .map(function(l){ return {label:(l.label||'').trim(),url:l.url.trim()}; })
+        .map(function(l){ return {label:(l.label||'').trim(),url:l.url.trim(),cover:String(l.cover||'')}; })
     }};
   }
   if(kind==='posts'){
@@ -4665,8 +4731,13 @@ function bind(){
   $('#maBody').addEventListener('click',function(e){
     var add=e.target.closest('[data-add]');
     if(add){ openEdit(add.getAttribute('data-add'),null); return; }
-    var tile=e.target.closest('.mtile');
-    if(tile) openLB(imagesOf('mats', tile.getAttribute('data-img')), +(tile.getAttribute('data-i')||0));
+    /* 右下角 ↗ 是链接入口，让它自己跳 */
+    if(e.target.closest('[data-matlink]')) return;
+    var tile=e.target.closest('[data-matopen],.mtile');
+    if(tile){
+      var mid=tile.getAttribute('data-matopen')||tile.getAttribute('data-img');
+      if(mid){ e.preventDefault(); openLB(imagesOf('mats',mid), +(tile.getAttribute('data-i')||0)); }
+    }
   });
 
   $('#recentList').addEventListener('click',function(e){
@@ -8554,20 +8625,27 @@ function drawBoy(x,y,C,f){
       gf.style.position='fixed'; gf.style.left=cx+'px'; gf.style.top=cy+'px';
       gf.style.width=D+'px'; gf.style.height=D+'px';
       gf.style.margin='0'; gf.style.zIndex='125'; gf.style.pointerEvents='none';
-      gf.style.borderRadius='50%'; gf.style.opacity='1';
+      gf.style.borderRadius='50%'; gf.style.opacity='0.78';
       gf.style.transition='none';
-      gf.style.background='radial-gradient(circle closest-side,#FFFDF6 0%,#FFFDF6 80%,'+
-        'rgba(255,251,238,.96) 88%,rgba(255,246,214,.66) 94%,rgba(255,240,196,0) 100%)';
+      /* 边缘拉成一条很长的淡出带：放大过程中是一团往前冲的光雾，而不是一块白盘变大 */
+      gf.style.background='radial-gradient(circle closest-side,'+
+        'rgba(255,253,246,.94) 0%,rgba(255,253,246,.87) 20%,rgba(255,252,242,.66) 38%,'+
+        'rgba(255,250,234,.45) 54%,rgba(255,248,224,.25) 68%,rgba(255,245,211,.10) 83%,'+
+        'rgba(255,242,200,0) 100%)';
+      /* blur 会跟着缩放一起被放大：刚起步时是很小很清的一团光，越冲越糊（这就是穿梭感） */
+      gf.style.filter='blur(20px)';
       gf.style.transform='translate(-50%,-50%) scale('+s0+')';
       gf.classList.add('on');
       (function(){
-        var T0=0, DUR=900;
+        var T0=0, DUR=1000;
         var step=function(t){
           if(!T0) T0=t;
           var k=Math.min(1,(t-T0)/DUR);
           var e=k<0.5?(2*k*k):(1-Math.pow(-2*k+2,2)/2);   /* 缓出：先慢后快再收住 */
-          var sc=s0+(1-s0)*e;
+          var sc=s0+(1.06-s0)*e;                        /* 收在 1.06：四个角一定盖住 */
           gf.style.transform='translate(-50%,-50%) scale('+sc+')';
+          /* 前 3/4 一直是半透的（底下的站点在光里浮着），最后一段才迅速提亮 */
+          gf.style.opacity=String(0.78+0.22*Math.pow(k,3));
           if(k<1) requestAnimationFrame(step);
         };
         requestAnimationFrame(step);
@@ -8575,7 +8653,7 @@ function drawBoy(x,y,C,f){
     }
     var f=$('inFlash');
     beep(1040,0.5,0.05);
-    setTimeout(function(){ if(f) f.classList.add('on'); },900);
+    setTimeout(function(){ if(f) f.classList.add('on'); },1000);
     setTimeout(function(){
       intro.classList.add('done');
       document.body.classList.remove('intro-on');
