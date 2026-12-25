@@ -27,6 +27,80 @@ function json(obj, status, maxAge) {
   });
 }
 
+/* ---------- 借 Supabase 的服务器去抓网页 ----------
+   B站和小红书对 Cloudflare 的出口 IP 做了单独处理：
+     B站     → 接口直接 {"code":-412,"message":"request was banned"}，换 UA 无效
+     小红书  → 只给 10KB 壳页（正常 80KB+，数据在 __INITIAL_STATE__ 里）
+   Supabase 的服务器走另一个出口，能拿到正常内容。两条通道，谁通用谁：
+     ① Edge Function  cover-get（推荐，同步 fetch，最可靠）
+     ② 数据库 RPC     cp_http_get（pg_net；有的项目后台进程不起，只作兜底）
+   两条都没部署就返回 null，静默降级成本地直连。 */
+const SB_URL = 'https://vwpegvacbvrdfkcldyuh.supabase.co';
+const SB_KEY = 'sb_publishable_0UyEOd81rjua16WpqPNmZg_lem9KImh';
+
+async function edgeGet(target, ua) {
+  try {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 6000);
+    let r;
+    try {
+      r = await fetch(
+        SB_URL +
+          '/functions/v1/cover-get?url=' +
+          encodeURIComponent(target) +
+          '&ua=' +
+          encodeURIComponent(ua || 'okhttp/4.9.0'),
+        {
+          signal: ac.signal,
+          headers: { apikey: SB_KEY, authorization: 'Bearer ' + SB_KEY },
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || !j.ok) return null;
+    return { body: String(j.body || ''), status: j.status || 0 };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function rpcGet(target, ua) {
+  try {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 12000);
+    let r;
+    try {
+      r = await fetch(SB_URL + '/rest/v1/rpc/cp_http_get', {
+        method: 'POST',
+        signal: ac.signal,
+        headers: {
+          'content-type': 'application/json',
+          apikey: SB_KEY,
+          authorization: 'Bearer ' + SB_KEY,
+        },
+        body: JSON.stringify({ target: target, ua: ua || 'okhttp/4.9.0' }),
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || !j.ok) return null;
+    return { body: String(j.body || ''), status: j.status || 0 };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function sbGet(target, ua) {
+  /* 只走 Edge Function。数据库 pg_net 那条路在当前项目里后台进程不起
+     （net.http_request_queue 永远是空的），试它只会白等 8 秒，所以不用。 */
+  return await edgeGet(target, ua);
+}
+
 async function grabFull(url, ms, cookie, ua, extra) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ms || 6000);
@@ -179,20 +253,38 @@ function pickFromState(html) {
 /* 微博详情页（m.weibo.cn/detail/<mid>）里同时有：正文图 pics、视频封面 page_info.page_pic、
    以及「超话卡片」自带的 page_pic（那是超话头像，取错了就是一张莫名其妙的方图）。
    所以这里按优先级自己挑，不用通用规则。 */
+/* 头像 / 超话 logo 的识别：微博详情页里到处都是这类图，
+   以前空 pics 数组后面的 300 字里正好有作者头像的 large.url，就被当成封面了 */
+function avatarLike(u) {
+  u = String(u || '');
+  if (!u) return false;
+  if (/\/crop\.\d+\.\d+\.\d+\.\d+\.\d+\//i.test(u)) return true;   /* 头像裁剪地址 */
+  if (/\/avatar\//i.test(u)) return true;
+  if (/timeline_card_small_super|super_default/i.test(u)) return true;
+  if (/\/thumb150\/|\/thumbnail\//i.test(u)) return true;
+  return false;
+}
+
 function weiboHtmlCover(html) {
   if (!html) return '';
-  let m = /"pics"\s*:\s*\[[\s\S]{0,300}?"large"\s*:\s*\{[\s\S]{0,160}?"url"\s*:\s*"([^"]+)"/.exec(html);
-  if (m) return m[1];
-  m = /"pics"\s*:\s*\[[\s\S]{0,300}?"url"\s*:\s*"([^"]+)"/.exec(html);
-  if (m) return m[1];
-  m = /"type"\s*:\s*"video"[\s\S]{0,700}?"page_pic"\s*:\s*\{[\s\S]{0,200}?"url"\s*:\s*"([^"]+)"/.exec(html);
-  if (m) return m[1];
-  const re = /(https?:\/\/(?:wx|wx1|wx2|wx3|wx4|tvax\d?|ww\d)\.sinaimg\.cn\/[^"'\s\\]+?\.(?:jpg|jpeg|png|webp))/g;
+  /* 视频微博：封面在 page_info.page_pic，必须排在正文图之前 —— 视频贴的 pics 是空数组，
+     直接套 pics 正则会跨到旁边的作者头像上（用户之前看到的「封面变头像」就是这么来的） */
+  let m = /"page_info"\s*:\s*\{[\s\S]{0,1500}?"page_pic"\s*:\s*\{[\s\S]{0,240}?"url"\s*:\s*"([^"]+)"/.exec(html);
+  if (!m) m = /"type"\s*:\s*"video"[\s\S]{0,1500}?"page_pic"\s*:\s*\{[\s\S]{0,240}?"url"\s*:\s*"([^"]+)"/.exec(html);
+  if (m && !avatarLike(m[1]) && !junk(m[1])) return m[1];
+
+  /* 正文图：数组必须真的非空（\[\s*\{），否则会匹配到空数组后面的其他 large.url */
+  m = /"pics"\s*:\s*\[\s*\{[\s\S]{0,400}?"large"\s*:\s*\{[\s\S]{0,200}?"url"\s*:\s*"([^"]+)"/.exec(html);
+  if (m && !avatarLike(m[1])) return m[1];
+  m = /"pics"\s*:\s*\[\s*\{[\s\S]{0,400}?"url"\s*:\s*"([^"]+)"/.exec(html);
+  if (m && !avatarLike(m[1])) return m[1];
+
+  /* 最后一步：全页找 sinaimg，但跳过头像 / 超话 logo */
+  const re = /(https?:\/\/(?:wx|wx\d|tvax\d?|ww\d)\.sinaimg\.cn\/[^"'\s\\]+?\.(?:jpg|jpeg|png|webp))/g;
   let mm;
   while ((mm = re.exec(html))) {
     const u = mm[1];
-    if (junk(u)) continue;
-    if (/timeline_card_small_super|super_default|crop\.0\.0\.1080\.1080\.180/i.test(u)) continue;
+    if (junk(u) || avatarLike(u)) continue;
     return u;
   }
   return '';
@@ -458,7 +550,7 @@ export async function onRequest(context) {
 
   /* 带 cookie 的结果不进公共缓存（每个人 cookie 不一样）；v= 是缓存版本号，
      改了取图逻辑就 +1，让旧的缓存结果立刻作废，不用等 24 小时自然过期 */
-  const cacheKey = new Request(u.origin + '/api/cover?v=3&url=' + encodeURIComponent(target), {
+  const cacheKey = new Request(u.origin + '/api/cover?v=4&url=' + encodeURIComponent(target), {
     method: 'GET',
   });
   if (!debug && !ck) {
@@ -501,7 +593,19 @@ export async function onRequest(context) {
       const appApi = bv
         ? 'https://app.bilibili.com/x/v2/view?bvid=' + bv[1]
         : 'https://app.bilibili.com/x/v2/view?aid=' + av[1];
-      /* 四条组合都试一遍：换 UA、带 buvid3、干脆不发 UA、换 App 网关。
+      /* Cloudflare 的出口被 B站按网段整段封了（-412 request was banned，换 UA 无效），
+         所以先让 Supabase 数据库去取 —— 它出口不同，能拿到，而且只有一次请求，最快。
+         数据库那条路不通（没跑 SQL / pg_net 不可用）才回头试边缘直连。 */
+      const sr = await sbGet(api, 'okhttp/4.9.0');
+      if (sr && sr.body) {
+        try {
+          const j = JSON.parse(sr.body);
+          cover = (j && j.data && j.data.pic) || '';
+        } catch (e) {}
+      }
+      mark('sb:' + (cover ? 'ok' : sr ? 'no' : 'unavail'));
+
+      /* 兜底：边缘直连的四条组合（换 UA、带 buvid3、不发 UA、App 网关）。
          每条都把状态码记下来，debug 里一眼能看出到底是被 UA 拦还是被网段拦。 */
       const plan = [
         ['api1', api, 'okhttp/4.9.0', ''],
@@ -510,6 +614,7 @@ export async function onRequest(context) {
         ['api4', appApi, 'okhttp/4.9.0', ''],
       ];
       for (const it of plan) {
+        if (cover) break;
         const rr = await grabFull(it[1], 7000, it[3], it[2], {
           accept: 'application/json, text/plain, */*',
         });
@@ -519,7 +624,6 @@ export async function onRequest(context) {
         } catch (e) {}
         mark(it[0] + ':' + (cover ? 'ok' : 's' + rr.st + '/' + (rr.t ? rr.t.length : 0)));
         if (!cover && debug && rr.raw) raws.push(it[0] + '|' + rr.st + '|' + rr.raw.slice(0, 90));
-        if (cover) break;
       }
       /* 接口实在不行再看一眼移动版页面（这条路上限不高，纯兜底） */
       if (!cover) {
@@ -629,18 +733,31 @@ export async function onRequest(context) {
       real = await expandShort(target);
       mark('short:' + (real !== target ? 'ok' : 'same'));
     }
-    /* 小红书对 PC UA 只给 38KB 的壳页，换成手机 UA 才带 __INITIAL_STATE__（实测 84KB） */
-    const h = await grab(real, 9000, '', UA, {
-      referer: 'https://www.xiaohongshu.com/',
-      accept: XHS_H.accept,
-      'accept-language': 'zh-CN,zh;q=0.9',
-    });
-    cover = xhsCover(h);
-    if (!cover) {
-      const c2 = pickCover(h);
-      if (c2 && !/picasso-static|fe-platform|\/404\//i.test(c2)) cover = c2;
+    /* 小红书对 Cloudflare 出口只给 10KB 壳页（正常 80KB+，数据在 __INITIAL_STATE__ 里），
+       所以先让 Supabase 数据库去抓 —— 一次请求就有结果，比本地先试一遍快得多。 */
+    const sr = await sbGet(real, UA);
+    if (sr && sr.body) {
+      cover = xhsCover(sr.body);
+      if (!cover) {
+        const c0 = pickCover(sr.body);
+        if (c0 && !/picasso-static|fe-platform|\/404\//i.test(c0)) cover = c0;
+      }
     }
-    mark('page:' + (cover ? 'ok' : 'empty(' + (h ? h.length : 0) + ')'));
+    mark('sb:' + (cover ? 'ok' : sr ? 'no(' + sr.body.length + ')' : 'unavail'));
+    if (!cover) {
+      /* 兜底：边缘直连（PC UA 只给 38KB 壳页，手机 UA 才带数据） */
+      const h = await grab(real, 9000, '', UA, {
+        referer: 'https://www.xiaohongshu.com/',
+        accept: XHS_H.accept,
+        'accept-language': 'zh-CN,zh;q=0.9',
+      });
+      cover = xhsCover(h);
+      if (!cover) {
+        const c2 = pickCover(h);
+        if (c2 && !/picasso-static|fe-platform|\/404\//i.test(c2)) cover = c2;
+      }
+      mark('page:' + (cover ? 'ok' : 'empty(' + (h ? h.length : 0) + ')'));
+    }
     if (cover) forceR2 = true;
     /* 真拿不到（笔记被删 / 链接失效 / 需要登录）就别再往下白试 */
     if (!cover)
