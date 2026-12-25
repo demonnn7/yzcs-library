@@ -1833,9 +1833,11 @@ function shortDate(s){
 }
 function yearOf(s){ return String(s||'').slice(0,4); }
 function shorten(t,n){ t=String(t||'').replace(/\s+/g,' ').trim(); return t.length>n?t.slice(0,n)+'…':t; }
-function toast(msg){
+function toast(msg,ms){
   var el=$('#toast'); el.textContent=msg; el.classList.add('on');
-  clearTimeout(el._t); el._t=setTimeout(function(){ el.classList.remove('on'); },2200);
+  clearTimeout(el._t);
+  if(ms===0) return;                       /* 0 = 一直挂着，等下一次 toast 顶掉（用于「正在取封面」这类要等结果的） */
+  el._t=setTimeout(function(){ el.classList.remove('on'); },ms||2200);
 }
 function ph(w,h,c1,c2,txt){
   var svg="<svg xmlns='http://www.w3.org/2000/svg' width='"+w+"' height='"+h+"'>"+
@@ -2334,7 +2336,7 @@ function loadHeif(){
   return _heifLoading;
 }
 function heicToBlob(file,maxSide,label){
-  toast('图片为 '+(label||'HEIC')+' 格式，转码中请稍等…');
+  toast('图片为 '+(label||'HEIC')+' 格式，转码中请稍等…',0);   /* 一直显示，等压缩/上传有结果再换文案 */
   return loadHeif().then(function(m){
     return file.arrayBuffer().then(function(ab){
       var dec=new m.HeifDecoder();
@@ -2493,7 +2495,7 @@ function pickImages(cb){
       return /^image\//.test(f.type||'') || /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif|jxl|tiff?)$/i.test(f.name||'');
     });
     if(!files.length) files=all;
-    toast('处理中…（'+files.length+' 张）');
+    toast('处理中…（'+files.length+' 张）',0);
     var out=[], done=0, bad=0, badMsg='';
     files.forEach(function(f){
       Promise.resolve().then(function(){ return uploadImage(f); }).then(function(url){
@@ -3433,6 +3435,7 @@ function sendTalk(){
     var a=talkLS(); a.unshift(item); talkLSSet(a);
     S.talk.list=a; renderTalk(); toast('已发布'); return;
   }
+  toast('正在发布…',0);                 /* 网络慢的时候别让人以为没点动 */
   sb().from('cp_talk').insert([{ title:title, body:text, author:author, uid:uid||null, likes:0, liked_by:[], images:imgs, links:lnks }])
     .select().then(function(r){
       if(r.error){ toast('发布失败：'+r.error.message); return; }
@@ -3517,7 +3520,9 @@ function sendComment(id){
     S.talk.cmts=(S.talk.cmts||[]).concat(r.data||[]);
     S.talk.open[id]=1; setCImgs(id,[]); renderTalk();
     if(noImg) toast('评论已发，但图没存上：数据库还缺 images 列');
+    else toast('评论已发');
   }
+  toast('正在发送…',0);
   sb().from('cp_talk_c').insert([{ talk_id:id, body:txt, author:author, uid:uid||null, images:imgs }]).select()
     .then(function(r){
       /* 表里还没加 images 列时，先保证文字发得出去，别整条失败 */
@@ -3561,7 +3566,7 @@ function renderMats(){
   list.forEach(function(m){
     var im=arrJS(m.images);
     if(im.length) imgs.push(m);
-    else if(m.url){ if(/\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.url)) vids.push(m); else links.push(m); }
+    else if(m.url){ if(/\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.url) || m.cover) vids.push(m); else links.push(m); }
     else links.push(m);
   });
   $('#maCount').textContent='共 '+list.length+' 件';
@@ -3956,11 +3961,11 @@ function bindForm(kind,item){
   if(autoC) autoC.addEventListener('click',function(){
     var u=String(($('#fUrl')||{}).value||'').trim();
     if(!/^https?:\/\//i.test(u)){ toast('先把上面的「视频 / 链接地址」填好'); return; }
-    toast('正在按链接取封面…');
+    toast('正在按链接取封面，请稍等…',0);     /* 0：一直显示，直到下面出结果 */
     autoCoverFor(u).then(function(src){
-      if(!src){ toast('这个站点没抓到封面，手动选一张图就行'); return; }
+      if(!src){ toast('没取到封面：这个链接不给封面图，手动选一张吧'); return; }
       S.draft.cover=src; renderThumbs(); toast('封面已自动填好');
-    });
+    }).catch(function(){ toast('取封面失败，手动选一张吧'); });
   });
   var box=$('#fThumbs');
   if(box) box.addEventListener('click',function(ev){
@@ -4070,7 +4075,7 @@ function saveLB(){
   var nm=String(src).split('?')[0].split('/').pop()||'image.jpg';
   nm=nm.replace(/[^\w.\-]/g,'');
   if(nm.indexOf('.')<0) nm+='.jpg';
-  toast('正在取图…');
+  toast('正在取图…',0);
   fetch(src,{ mode:'cors', cache:'force-cache' }).then(function(r){
     if(!r.ok) throw new Error('http '+r.status);
     return r.blob();
@@ -4749,7 +4754,7 @@ function bind(){
     var ep=String(($('#setEp')||{}).value||'').trim();
     if(!ep){ ep=(SITE_CONFIG.uploadEndpoint||'/api/upload'); if(isLocalPage()){ toast('本地文件打开的页面只能填完整地址，例如 https://你的站点.pages.dev/api/upload'); return; } }
     if(!/^https?:\/\//.test(ep) && isLocalPage()){ toast('请填完整地址（https://…/api/upload）'); return; }
-    toast('测试中…');
+    toast('测试中…',0);
     var b=new Blob([new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13])],{type:'image/png'});
     var fd=new FormData(); fd.append('file',b,'probe.png');
     fetch(ep,{method:'POST',body:fd}).then(function(r){
@@ -5085,6 +5090,24 @@ function fetchT(u,opt,ms){
   return fetch(u,opt).then(function(r){ clearTimeout(t); return r; },
     function(e){ clearTimeout(t); throw e; });
 }
+/* 按链接取封面：优先问自己站上的 /api/cover（同源、最快、没有第三方限额），
+   它不行才退回公共的 og:image 代理；两条代理并行跑，谁先拿到用谁。
+   不再用「整页截图」那种兜底 —— 那既慢又不是封面。 */
+function lowPicUrl(u){
+  u=String(u||'');
+  /* 微博图床：把 large / orj1080 这类大图换成 360 宽的小图，当封面足够，也省流量 */
+  return u.replace(/\/(large|orj1080|mw2000|bmiddle|thumb3000|mw690)\//,'/orj360/');
+}
+function firstOf(list){
+  return new Promise(function(res){
+    var left=list.length, got=false;
+    if(!left) return res('');
+    list.forEach(function(pr){
+      pr.then(function(v){ if(v&&!got){ got=true; res(v); } },function(){})
+        .then(function(){ left--; if(!left&&!got) res(''); });
+    });
+  });
+}
 function autoCoverFor(url){
   url=String(url||'').trim();
   if(!/^https?:\/\//i.test(url)) return Promise.resolve('');
@@ -5093,41 +5116,51 @@ function autoCoverFor(url){
   /* YouTube：拼现成的缩略图 */
   var yt=/^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/i.exec(url);
   if(yt) return Promise.resolve('https://img.youtube.com/vi/'+yt[1]+'/hqdefault.jpg');
+
+  /* 自己站的接口：边缘节点直接去抓页面里的 og:image（微博还会走它的首图接口） */
+  function viaApi(){
+    return fetchT('/api/cover?url='+encodeURIComponent(url),null,9000)
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(j){ return (j&&j.cover)||''; });
+  }
+  /* 公共代理 1：microlink 的 meta 接口 */
   function viaMicrolink(){
-    return fetchT('https://api.microlink.io/?meta=true&url='+encodeURIComponent(url),null,6000)
+    return fetchT('https://api.microlink.io/?meta=true&url='+encodeURIComponent(url),null,5000)
       .then(function(r){ return r.json(); })
       .then(function(j){
         var im=j&&j.data&&j.data.image;
         return (typeof im==='string'?im:(im&&im.url))||'';
       });
   }
+  /* 公共代理 2：抓原页面自己找 og:image */
   function viaOg(){
-    return fetchT('https://api.allorigins.win/raw?url='+encodeURIComponent(url),null,6000)
+    return fetchT('https://api.allorigins.win/raw?url='+encodeURIComponent(url),null,5000)
       .then(function(r){ return r.text(); })
       .then(function(t){
-        var m=/<meta[^>]+(?:property|name)=["']og:image["'][^>]*content=["']([^"']+)["']/i.exec(t)
-             ||/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']og:image["']/i.exec(t)
-             ||/<meta[^>]+itemprop=["']image["'][^>]*content=["']([^"']+)["']/i.exec(t);
+        var m=/<meta[^>]+(?:property|name)=["']og:image(?::url)?["'][^>]*content=["']([^"']+)["']/i.exec(t)
+             ||/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']og:image(?::url)?["']/i.exec(t)
+             ||/<meta[^>]+name=["']twitter:image(?::src)?["'][^>]*content=["']([^"']+)["']/i.exec(t)
+             ||/<link[^>]+rel=["']image_src["'][^>]*href=["']([^"']+)["']/i.exec(t);
         var v=m?m[1]:'';
         if(v && /^\/\//.test(v)) v='https:'+v;
         if(v && /^\//.test(v)){ try{ v=new URL(v,url).href; }catch(e){} }
         return v;
       });
   }
-  /* 抓不到 og:image 时，让在线截图服务渲染一版页面当封面 */
-  function viaShot(){
-    var u='https://image.thum.io/get/width/700/crop/700/'+url;
-    return imgOk(u,15000).then(function(ok){ return ok?u:''; });
+  function clean(v){
+    v=String(v||'').trim();
+    if(!v) return Promise.resolve('');
+    v=lowPicUrl(v);
+    return imgOk(v,8000).then(function(ok){ return ok?v:''; });
   }
-  return viaMicrolink().catch(function(){ return ''; })
-    .then(function(v){ return v||viaOg().catch(function(){ return ''; }); })
+  return viaApi().catch(function(){ return ''; })
     .then(function(v){
-      if(!v) return viaShot();
-      return imgOk(v,8000).then(function(ok){ return ok? v : viaShot(); });
+      if(v) return v;
+      return firstOf([viaMicrolink().catch(function(){return '';}), viaOg().catch(function(){return '';})]);
     })
-    .catch(function(){ return viaShot().catch(function(){ return ''; }); });
+    .then(clean)
+    .catch(function(){ return ''; });
 }
-
 function uploadAudio(file){
   var eps=uploadEps();
   var fd=new FormData();
@@ -5204,7 +5237,7 @@ function bindBgmSettings(){
       if(!okType){ toast('请选 mp3 / m4a / ogg 这类音频文件'); return; }
       if(f.size>12*1024*1024){ toast('文件 '+ (f.size/1048576).toFixed(1) +'MB，超过 12MB，先压一下或剪短'); return; }
       var nm=String(f.name||'新曲目').replace(/\.[^.]+$/,'').slice(0,40)||'新曲目';
-      toast('上传中…（'+(f.size/1048576).toFixed(1)+'MB）');
+      toast('上传中…（'+(f.size/1048576).toFixed(1)+'MB）',0);
       uploadAudio(f).then(function(url){
         bgmAddTrack({ name:nm, url:url });
         toast('已上传并填好地址：'+nm);
@@ -5354,7 +5387,7 @@ function bindStopSettings(){
       var okType=/^audio\//i.test(f.type||'')||/\.(mp3|m4a|ogg|oga|wav|aac|flac|opus)$/i.test(f.name||'');
       if(!okType){ toast('请选 mp3 / m4a / ogg 这类音频文件'); return; }
       if(f.size>12*1024*1024){ toast('文件 '+(f.size/1048576).toFixed(1)+'MB，超过 12MB，先压一下或剪短'); return; }
-      toast('上传中…（'+(f.size/1048576).toFixed(1)+'MB）');
+      toast('上传中…（'+(f.size/1048576).toFixed(1)+'MB）',0);
       uploadAudio(f).then(function(url){
         stopAudioSet(city,{ url:url }); toast('已上传：'+city+' 的地点音频');
       }).catch(function(err){
@@ -7661,8 +7694,12 @@ function drawBoy(x,y,C,f){
 
   /* 每一站占了前后各 96px 的景，走到「刚进景里 1/4」的位置就算到达（往回走时同理）。
      62 是安全上限：两站相距 140，62×2=124 不会串站 */
-  var ENTER_R=62, EXIT_R=70;
-  function stopAt(x){ for(var i=0;i<STOPS.length;i++){ if(Math.abs(x-STOPS[i].x)<ENTER_R) return STOPS[i]; } return null; }
+  var ENTER_R=62, ENTER_R_BACK=42, EXIT_R=100;
+  /* 往前走：进景 1/4 就触发（62）。
+     往回走：人物在画面左 1/3，景物几乎还在屏幕外，同样的 62 会显得「没看见就弹了」，所以收紧到 42。
+     离开要走出 100（比进入的 62 大很多）：这样在箱子附近来回挪、或者被镜头夹住时，
+     不会被判成「离开了又进来」，同一个地方就不会连着弹两次；真的走远再回来，照样会再弹。 */
+  function stopAt(x,r){ for(var i=0;i<STOPS.length;i++){ if(Math.abs(x-STOPS[i].x)<(r||ENTER_R)) return STOPS[i]; } return null; }
   function worldEnd(){ return STOPS[STOPS.length-1].x+116; }
   function camTarget(){ return Math.max(0,Math.min(worldEnd()-W*0.52, pair.x-W*0.32)); }
 
@@ -7767,7 +7804,10 @@ function drawBoy(x,y,C,f){
     /* 刚踏进哈尔滨（新疆还剩半个身子、哈尔滨的景刚从右边进来）：第二首渐弱 → 弹提示门 */
     var LST=STOPS[STOPS.length-1];
     if(started&&!finalStarted&&!LST.done&&pair.x>LST.x-92){
-      LST.done=true; curStop=LST; startFinalStop();
+      /* 这里只是「第二首渐弱 → 弹提示门」，地理位置其实还在上一站（新疆）的范围里。
+         以前顺手把 curStop 设成哈尔滨，下一帧 stopAt 又判回新疆 → 同一个地点框连弹两次。
+         所以这里不动 curStop，等真走进哈尔滨范围由下面 stopAt 正常触发；startFinalStop 自己是幂等的。 */
+      LST.done=true; startFinalStop();
     }
     if(finalGate){
       var LF=STOPS[STOPS.length-1];
@@ -7776,7 +7816,8 @@ function drawBoy(x,y,C,f){
     if(pair.air){ pair.jy+=pair.jv; pair.jv-=GRAV; if(pair.jy<=0){ pair.jy=0; pair.jv=0; pair.air=false; } }
     camX+=(camTarget()-camX)*0.13;
 
-    var s=stopAt(pair.x);
+    var back=(!keys.r&&keys.l)?1:0;
+    var s=stopAt(pair.x, back?ENTER_R_BACK:ENTER_R);
     if(s&&s!==curStop){ curStop=s; onEnter(s); }
     else if(curStop&&Math.abs(pair.x-curStop.x)>EXIT_R){ curStop=null; }
 
@@ -8935,7 +8976,7 @@ function drawBoy(x,y,C,f){
     aboutCloseEdit();
     var key=ABOUT_KEY[aboutTab];
     if(S.cfg.mode==='supabase'){
-      toast('保存中…');
+      toast('保存中…',0);
       try{
         sb().from('cp_site').upsert({ key:key, value:val, updated_at:new Date().toISOString() }).then(function(r){
           if(r.error) toast('没存上：'+r.error.message+'（先在设置里跑一次建库 SQL）');
