@@ -2196,25 +2196,36 @@ function sigProbe(kind){
       }).catch(function(){ return ''; });
   }catch(e){ return Promise.resolve(''); }
 }
-var _revP=null,_revT=0;
-function readRev(){
+var _revP=null,_revT=0,_revSelfAt=0;
+/* 全站版本号存在 cp_meta 的 rev 行里：{t:时间戳, k:'哪个库变了'}。
+   只读这一行（约 100 字节）就知道“有没有人动过、动的是哪个库”，
+   不用再按表去数条数；变动时也只把那一张表拉回来。 */
+function revRowFetch(){
+  if(S.cfg.mode!=='supabase') return Promise.resolve(null);
+  try{
+    return sb().from('cp_meta').select('v').eq('k','rev').then(function(r){
+      if(r.error||!r.data||!r.data[0]) return null;
+      var v=r.data[0].v;
+      if(typeof v==='string'){ try{ v=JSON.parse(v); }catch(e){ return null; } }
+      return (v&&typeof v==='object')?v:null;
+    }).catch(function(){ return null; });
+  }catch(e){ return Promise.resolve(null); }
+}
+function readRev(){                      /* 缓存 60 秒：给“缓存还能不能用”那步判断 */
   if(S.cfg.mode!=='supabase') return Promise.resolve('');
   var now=Date.now();
-  if(_revP && (now-_revT)<60000) return _revP;      /* 一分钟内只问一次，三张表共用 */
+  if(_revP && (now-_revT)<60000) return _revP;
   _revT=now;
-  try{
-    _revP=sb().from('cp_site').select('value').eq('key','rev').then(function(r){
-      if(r.error||!r.data||!r.data[0]) return '';
-      return String(r.data[0].value||'');
-    }).catch(function(){ return ''; });
-    return _revP;
-  }catch(e){ return Promise.resolve(''); }
+  _revP=revRowFetch().then(function(v){ return v?String(v.t||''):''; });
+  return _revP;
 }
-function bumpRev(){
-  _revP=null; _revT=0;
+function bumpRev(kind){
+  _revP=null; _revT=0; _revSelfAt=Date.now();
   if(S.cfg.mode!=='supabase') return;
   try{
-    sb().from('cp_site').upsert({key:'rev',value:new Date().toISOString(),updated_at:new Date().toISOString()}).catch(function(){});
+    /* 注意：supabase-js 的 builder 没有 .catch，必须先 .then() 才会真正发请求 */
+    sb().from('cp_meta').upsert({ k:'rev', v:{t:Date.now(), k:kind||'all'}, updated_at:new Date().toISOString() },{ onConflict:'k' })
+      .then(function(){}).catch(function(){});
   }catch(e){}
 }
 window.CP_CACHE={
@@ -2300,7 +2311,7 @@ function saveItem(kind,item){
   if(S.cfg.mode==='supabase'){
     return sb().from(m.table).upsert(m.toRow(item)).then(function(res){
       if(res.error) throw new Error(res.error.message);
-      bumpRev();
+      bumpRev(kind);
       var arr=S.data[kind]||[]; var hit=-1;
       for(var i=0;i<arr.length;i++) if(arr[i].id===item.id) hit=i;
       if(hit>=0) arr[hit]=item; else arr.unshift(item);
@@ -2321,7 +2332,7 @@ function deleteItem(kind,id){
   if(S.cfg.mode==='supabase'){
     return sb().from(m.table).delete().eq('id',id).then(function(res){
       if(res.error) throw new Error(res.error.message);
-      bumpRev();
+      bumpRev(kind);
       S.data[kind]=(S.data[kind]||[]).filter(function(x){ return x.id!==id; });
       renderView();
     });
@@ -2733,7 +2744,7 @@ function metaPull(force){
   if(!force && Date.now()-_metaPulledAt<10000) return Promise.resolve(false);   /* 10 秒内不重复拉（切回页面就够新） */
   _metaPulledAt=Date.now();
   var MAP={ plats:K_PLATS, tags:K_TAGS };
-  return sb().from('cp_meta').select('k,v').then(function(res){
+  return sb().from('cp_meta').select('k,v').in('k',['plats','tags']).then(function(res){
     if(res.error) throw new Error(res.error.message);
     var rows={};
     (res.data||[]).forEach(function(r){ if(r&&r.k&&MAP[r.k]) rows[r.k]=r; });
@@ -2791,6 +2802,7 @@ function metaPush(key,arr){
   sb().from('cp_meta').upsert({ k:key, v:arr, updated_at:new Date().toISOString() },{ onConflict:'k' })
     .then(function(res){
       if(res&&res.error) throw new Error(res.error.message);
+      bumpRev('meta');
     })
     .catch(function(err){
       try{ console.warn('清单同步失败：',err.message); }catch(e){}
@@ -3914,6 +3926,7 @@ function sendTalk(){
   sb().from('cp_talk').insert([{ title:title, body:text, author:author, uid:uid||null, likes:0, liked_by:[], images:imgs, links:lnks }])
     .select().then(function(r){
       if(r.error){ toast('发布失败：'+r.error.message); return; }
+      bumpRev('talk');
       S.talk.list=(r.data||[]).concat(S.talk.list||[]);
       S.talk.q=''; var qi=$('#tkQ'); if(qi) qi.value='';
       renderTalk(); toast('已发布');
@@ -3931,7 +3944,7 @@ function deleteTalkPost(id){
     talkLSSet(S.talk.list); talkCLSSet(S.talk.cmts); toast('已删除'); return;
   }
   sb().from('cp_talk_c').delete().eq('talk_id',id).then(function(){ return sb().from('cp_talk').delete().eq('id',id); })
-    .then(function(r){ if(r&&r.error) throw r.error; toast('已删除'); })
+    .then(function(r){ if(r&&r.error) throw r.error; bumpRev('talk'); toast('已删除'); })
     .catch(function(err){ toast('删除失败：'+err.message); });
 }
 function toggleLike(id){
@@ -3953,7 +3966,7 @@ function toggleLike(id){
   if(on) by=by.filter(function(x){ return x!==uid; });
   else if(uid&&by.indexOf(uid)<0) by.push(uid);
   sb().from('cp_talk').update({ likes:likes, liked_by:by }).eq('id',id).then(function(r){
-    if(r.error) toast(r.error.message);
+    if(r.error) toast(r.error.message); else bumpRev('talk');
   }).catch(function(){});
 }
 /* 评论草稿里的图（按帖子 id 分开存，换帖不串） */
@@ -3992,6 +4005,7 @@ function sendComment(id){
   }
   function after(r, noImg){
     if(r.error){ toast('评论失败：'+r.error.message); return; }
+    bumpRev('talk');
     S.talk.cmts=(S.talk.cmts||[]).concat(r.data||[]);
     S.talk.open[id]=1; setCImgs(id,[]); renderTalk();
     if(noImg) toast('评论已发，但图没存上：数据库还缺 images 列');
@@ -4104,37 +4118,114 @@ function openMatOrder(){
   if(!body) return;
   if(!body.__moBound){
     body.__moBound=1;
-    /* 拖动整行放到想要的位置：远距离调整一下拖到位，不用一格一格点 */
-    var dragId=null;
-    body.addEventListener('dragstart',function(e){
-      var tr=e.target.closest('tr[data-moid]'); if(!tr) return;
-      dragId=tr.getAttribute('data-moid');
-      tr.style.opacity='.4';
-      try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragId); }catch(err){}
-    });
-    body.addEventListener('dragover',function(e){
-      if(!dragId) return;
-      e.preventDefault();
-      try{ e.dataTransfer.dropEffect='move'; }catch(err){}
-      var tr=e.target.closest('tr[data-moid]'); if(!tr) return;
-      var src=body.querySelector('tr[data-moid="'+dragId+'"]');
-      if(!src||src===tr) return;
-      var r=tr.getBoundingClientRect();
-      tr.parentNode.insertBefore(src, (e.clientY-r.top)>r.height/2 ? tr.nextSibling : tr);
-    });
-    body.addEventListener('drop',function(e){ if(dragId) e.preventDefault(); });
-    body.addEventListener('dragend',function(){
-      if(!dragId) return;
-      dragId=null;
-      var tbody=body.querySelector('tbody'); if(!tbody) return;
-      var ids=Array.prototype.map.call(tbody.querySelectorAll('tr[data-moid]'),function(tr){ return tr.getAttribute('data-moid'); });
-      Array.prototype.forEach.call(tbody.querySelectorAll('tr'),function(tr){ tr.style.opacity=''; });
+    /* 整行拖动排序，电脑和手机各走最稳的那条路：
+       · 手机：用原生 touch 事件（不靠 pointer，也不靠 HTML5 draggable，
+         这两个在手机浏览器上都会被滚动/长按选中打断）。按住 0.2 秒进入拖动，
+         进入后按住不动、手指上下移，行跟着走；靠近表格上下边缘会自动滚。
+       · 电脑：用 pointer，按住移动几像素就开始拖。
+       松手即保存。 */
+    var MD=null, MRaf=0;
+    function moSc(){ return document.getElementById('moScroll'); }
+    function moStopAuto(){ if(MRaf){ try{ cancelAnimationFrame(MRaf); }catch(err){} MRaf=null; } }
+    function moTrack(){
+      if(!MD||!MD.active||!MD.tr) return;
+      var tr=MD.tr, tb=tr.parentNode; if(!tb) return;
+      var y=MD.y, rows=tb.querySelectorAll('tr[data-moid]'), target=null;
+      for(var i=0;i<rows.length;i++){
+        var r=rows[i]; if(r===tr) continue;
+        var b=r.getBoundingClientRect();
+        if(y<b.top+b.height/2){ target=r; break; }
+      }
+      if(target){ if(tr.nextSibling!==target) tb.insertBefore(tr,target); }
+      else if(tb.lastElementChild!==tr) tb.appendChild(tr);
+    }
+    function moAuto(){
+      MRaf=null;
+      if(!MD||!MD.active) return;
+      var sc=moSc();
+      if(sc){
+        var b=sc.getBoundingClientRect(), pad=46, d=0, y=MD.y;
+        if(y<b.top+pad) d=-Math.min(18,Math.max(2,Math.round((b.top+pad-y)/2)));
+        else if(y>b.bottom-pad) d=Math.min(18,Math.max(2,Math.round((y-(b.bottom-pad))/2)));
+        if(d){ var oldT=sc.scrollTop; sc.scrollTop=oldT+d; if(sc.scrollTop!==oldT) moTrack(); }
+      }
+      MRaf=requestAnimationFrame(moAuto);
+    }
+    function moActivate(){
+      if(!MD||!MD.tr) return;
+      MD.active=true;
+      var tr=MD.tr;
+      tr.style.opacity='.55'; tr.style.background='rgba(255,255,255,.08)'; tr.style.cursor='grabbing';
+      try{ document.body.style.setProperty('-webkit-user-select','none'); }catch(err){}
+      document.body.style.userSelect='none';
+      var sc=moSc();
+      if(sc){ sc.style.touchAction='none'; if(MD.touch) sc.style.overflow='hidden'; }
+      try{ if(navigator.vibrate) navigator.vibrate(12); }catch(err){}
+      moTrack();
+      if(!MRaf) MRaf=requestAnimationFrame(moAuto);
+    }
+    function moEnd(){
+      if(MD&&MD.timer){ clearTimeout(MD.timer); MD.timer=null; }
+      moStopAuto();
+      try{ document.body.style.removeProperty('-webkit-user-select'); }catch(err){}
+      document.body.style.userSelect='';
+      var sc=moSc(); if(sc){ sc.style.touchAction=''; sc.style.overflow=''; }
+      var d=MD; MD=null;
+      Array.prototype.forEach.call(body.querySelectorAll('tr'),function(tr){ tr.style.opacity=''; tr.style.background=''; tr.style.cursor='grab'; });
+      if(!d||!d.active) return;
+      var tb=body.querySelector('tbody'); if(!tb) return;
+      var ids=Array.prototype.map.call(tb.querySelectorAll('tr[data-moid]'),function(tr){ return tr.getAttribute('data-moid'); });
       matOrderSave(ids);
       MO_ORDER=matSorted(MO_ALL).map(function(m){ return String(m.id); });
       moPaint();
       try{ if(S.view==='materials') renderMats(); }catch(err){}
       toast('顺序已保存');
+    }
+    /* ---------- 手机：原生 touch ---------- */
+    body.addEventListener('touchstart',function(e){
+      if(e.touches.length!==1) return;
+      if(e.target.closest('button')) return;
+      var tr=e.target.closest('tr[data-moid]'); if(!tr) return;
+      MD={tr:tr, id:tr.getAttribute('data-moid'), sy:e.touches[0].clientY, y:e.touches[0].clientY, active:false, timer:null, touch:true};
+      MD.timer=setTimeout(function(){ if(!MD) return; MD.timer=null; moActivate(); },200);
+    },{passive:true});
+    body.addEventListener('touchmove',function(e){
+      if(!MD) return;
+      var y=e.touches[0].clientY;
+      if(!MD.active){
+        if(Math.abs(y-MD.sy)>10){ clearTimeout(MD.timer); MD.timer=null; MD=null; }   /* 只是想滚列表：让给浏览器 */
+        return;
+      }
+      if(e.cancelable) e.preventDefault();     /* 进入拖动后：别再让页面/列表跟着滚 */
+      MD.y=y;
+      moTrack();
+    },{passive:false});
+    body.addEventListener('touchend',function(){ if(MD) moEnd(); });
+    body.addEventListener('touchcancel',function(){
+      if(MD&&MD.active) moEnd();
+      else if(MD){ clearTimeout(MD.timer); MD.timer=null; MD=null; }
     });
+    body.addEventListener('contextmenu',function(e){ if(MD) e.preventDefault(); });
+    /* ---------- 电脑：pointer ---------- */
+    body.addEventListener('pointerdown',function(e){
+      if(e.pointerType==='touch') return;          /* 手指走上面那套 */
+      if(e.button&&e.button!==0) return;
+      if(e.target.closest('button')) return;
+      var tr=e.target.closest('tr[data-moid]'); if(!tr) return;
+      if(MD) moEnd();
+      MD={tr:tr, id:tr.getAttribute('data-moid'), sy:e.clientY, y:e.clientY, active:false, timer:null};
+    });
+    body.addEventListener('pointermove',function(e){
+      if(!MD||MD.active) { if(MD&&MD.active){ MD.y=e.clientY; moTrack(); if(e.cancelable) e.preventDefault(); } return; }
+      if(Math.abs(e.clientY-MD.sy)<=4) return;
+      try{ MD.tr.setPointerCapture(e.pointerId); }catch(err){}
+      moActivate();
+      MD.y=e.clientY;
+      moTrack();
+      if(e.cancelable) e.preventDefault();
+    },{passive:false});
+    body.addEventListener('pointerup',function(){ if(MD) moEnd(); });
+    body.addEventListener('pointercancel',function(){ if(MD&&MD.active) moEnd(); else if(MD){ clearTimeout(MD.timer); MD.timer=null; MD=null; } });
     body.addEventListener('click',function(e){
       var up=e.target.closest('[data-moup]'), dn=e.target.closest('[data-modn]');
       var b=up||dn; if(!b) return;
@@ -4143,7 +4234,7 @@ function openMatOrder(){
       if(j<0||j>=MO_ORDER.length) return;
       var tmp=MO_ORDER[i]; MO_ORDER[i]=MO_ORDER[j]; MO_ORDER[j]=tmp;
       matOrderSave(MO_ORDER);
-      MO_ORDER=matSorted(MO_ALL).map(function(m){ return String(m.id); });   /* 重新过一遍：日期项的先后自动归位 */
+      MO_ORDER=matSorted(MO_ALL).map(function(m){ return String(m.id); });
       moPaint();
       try{ if(S.view==='materials') renderMats(); }catch(err){}
     });
@@ -4154,7 +4245,8 @@ function moPaint(){
     var m=MO_ALL.filter(function(x){ return String(x.id)===id; })[0]||{};
     var k=matDateKey(m);
     var th='padding:7px 6px', dim='padding:7px 6px;color:var(--ink2);font-size:11.5px';
-    return '<tr data-moid="'+esc(String(id))+'" draggable="true" style="cursor:grab">'+
+    return '<tr data-moid="'+esc(String(id))+'"'+
+      ' style="cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">'+
       '<td style="'+dim+';width:32px">'+(i+1)+'</td>'+
       '<td style="'+th+'">'+esc(m.title||'未命名')+'</td>'+
       '<td style="'+dim+';white-space:nowrap">'+esc(m.date||'—')+'</td>'+
@@ -4166,8 +4258,8 @@ function moPaint(){
   $('#mBody').innerHTML=
     '<div class="hint" style="margin-bottom:8px">可直接<b>拖动行</b>调整位置，也可以用 ↑ ↓ 微调。'+
       '带日期的物料调整时会按时间保持相对顺序同年/月/日内可调整顺序，不带日期的物料可拖到任意位置。</div>'+
-    '<div style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px">'+
-    '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+
+    '<div id="moScroll" style="max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:8px">'+
+    '<table style="width:100%;border-collapse:collapse;font-size:13px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none"><thead><tr>'+
     '<th style="text-align:left;padding:7px 6px;font-size:11px;color:var(--ink2);font-weight:400;width:32px">#</th>'+
     '<th style="text-align:left;padding:7px 6px;font-size:11px;color:var(--ink2);font-weight:400">标题</th>'+
     '<th style="text-align:left;padding:7px 6px;font-size:11px;color:var(--ink2);font-weight:400">日期</th>'+
@@ -5516,6 +5608,7 @@ function bgmCloudPush(list){
     return sb().from('cp_bgm').insert(arr.map(function(x,i){ return { name:x.name||'', url:x.url, sort:i }; }));
   }).then(function(res){
     if(res&&res.error) throw new Error(res.error.message);
+    bumpRev('bgm');
   }).catch(function(err){
     try{ console.warn('曲库同步失败：',err.message); }catch(e){}
     if(S.me&&S.me.role==='admin') toast('曲库没同步到云端：'+err.message);
@@ -6087,13 +6180,13 @@ function stopAudioCloudPush(city,obj){
   try{
     if(obj && obj.url && !/^idb:/i.test(String(obj.url))){
       sb().from('cp_stop_audio').upsert({ city:city, url:String(obj.url), updated_at:new Date().toISOString() })
-        .then(function(r){ if(r&&r.error) throw new Error(r.error.message); })
+        .then(function(r){ if(r&&r.error) throw new Error(r.error.message); bumpRev('bgm'); })
         .catch(function(e){
           try{ console.warn('地点音频同步失败：',e&&e.message); }catch(_){}
           if(S.me&&S.me.role==='admin') toast('地点音频没同步到云端：'+((e&&e.message)||''));
         });
     }else if(!obj){
-      sb().from('cp_stop_audio').delete().eq('city',city).catch(function(){});
+      sb().from('cp_stop_audio').delete().eq('city',city).then(function(){ bumpRev('bgm'); }).catch(function(){});
     }
   }catch(e){}
 }
@@ -6184,10 +6277,10 @@ function initToTop(){
 }
 
 /* ===== 数据实时同步：表一变就刷新（没开 Realtime 也有 20 秒兜底轮询） ===== */
-var SYNC={ ch:null, timer:null, sig:null, rev:'', legacy:'', noPulse:0, fullAt:0, errAt:0, lastAct:Date.now(), lastProbe:0, ok:false };
-var SYNC_MS=30000;        /* 每 30 秒看一眼「该不该探」，真正发不发请求由下面的间隔决定 */
-var SYNC_LIVE_MS=300000;  /* Realtime 连着：5 分钟探一次就够（只是保险丝，新内容本来是秒到的） */
-var SYNC_DEAD_MS=45000;   /* Realtime 没连上：45 秒探一次，别人发帖半分钟内就能看到 */
+var SYNC={ ch:null, timer:null, sig:null, rev:'', mrev:'', legacy:'', noPulse:0, fullAt:0, errAt:0, lastAct:Date.now(), lastProbe:0, ok:false, everPushed:false };
+var SYNC_MS=6000;         /* 每 6 秒看一眼「该不该探」，真正发不发请求由下面的间隔决定 */
+var SYNC_LIVE_MS=60000;   /* 真收到过推送：1 分钟探一次兜底就够 */
+var SYNC_DEAD_MS=12000;   /* 没收到过推送：12 秒读一次版本号（1 个请求、约 100 字节） */
 var SYNC_IDLE_MS=300000;  /* 5 分钟没人动（滚、点、敲键盘）＝挂机，一次都不再请求；一动就立刻补一次 */
 var SYNC_GAP_MS=60000;    /* 切回来时最多 1 分钟探一次，来回切标签不会反复问 */
 var SYNC_FULL_MS=21600000;/* 6 小时才强制整取一次，兜住“只改内容、条数没变”的编辑 */
@@ -6260,14 +6353,20 @@ function startRealtime(){
     var ch=sb().channel('cp-sync'), tb=syncTables();
     Object.keys(tb).forEach(function(k){
       ch=ch.on('postgres_changes',{event:'*',schema:'public',table:tb[k]},function(p){
+        SYNC.everPushed=true;
         if(patchKind(k,p)){ if(!modalOpen()) renderView(); }
         else softReload(k);          /* 拿不到整行（比如没开 REPLICA IDENTITY）：退回整表刷新 */
       });
     });
-    ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'cp_talk'},function(){ softReloadTalk(); })
-         .on('postgres_changes',{event:'*',schema:'public',table:'cp_talk_c'},function(){ softReloadTalk(); })
+    ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'cp_talk'},function(){ SYNC.everPushed=true; softReloadTalk(); })
+         .on('postgres_changes',{event:'*',schema:'public',table:'cp_talk_c'},function(){ SYNC.everPushed=true; softReloadTalk(); })
          /* 平台 / 标签清单也秒推（cp_meta 没进 publication 时这段静默无效，靠切页面时那次拉取兜底） */
-         .on('postgres_changes',{event:'*',schema:'public',table:'cp_meta'},function(pl){ try{ metaRowIn(pl&&pl.new); }catch(e){} });
+         .on('postgres_changes',{event:'*',schema:'public',table:'cp_meta'},function(pl){
+           var row=pl&&pl.new;
+           SYNC.everPushed=true;
+           try{ metaRowIn(row); }catch(e){}
+           try{ if(row&&row.k==='rev') revGot(row.v); }catch(e){}
+         });
     ch.subscribe(function(st){
       /* 连上了就靠它秒推，探针放到 5 分钟；断了/没开就回到 45 秒兜底，不至于长时间看不到新帖 */
       if(st==='SUBSCRIBED') SYNC.ok=true;
@@ -6316,6 +6415,9 @@ function refreshKind(k){
 /* 真正把数据拉回来（只有条数变了、或者到了 10 分钟，才走这里） */
 function syncFull(){
   SYNC.fullAt=Date.now();
+  try{ metaPull(true); }catch(e){}
+  try{ matOrderPull(true); }catch(e){}
+  try{ bgmCloudPull(); }catch(e){}
   ['events','posts','mats'].forEach(function(k){
     if(!MAP[k]) return;
     var before=JSON.stringify(S.data[k]||[]);
@@ -6333,11 +6435,12 @@ function syncTick(force){
     if((now-SYNC.lastProbe)<SYNC_GAP_MS) return;          /* 刚探过：来回切标签不重复问 */
   }else{
     if((now-SYNC.lastAct)>SYNC_IDLE_MS) return;           /* 挂机中：一次请求都不发 */
-    if((now-SYNC.lastProbe)<(SYNC.ok?SYNC_LIVE_MS:SYNC_DEAD_MS)) return;  /* 按 Realtime 状态决定探针间隔 */
+    /* 连接成功不等于收得到推送（表没进 publication 时照样 SUBSCRIBED），
+       所以只在“真的收到过一条推送”之后才敢把探针放到 1 分钟；否则 18 秒探一次。 */
+    if((now-SYNC.lastProbe)<(SYNC.everPushed?SYNC_LIVE_MS:SYNC_DEAD_MS)) return;
   }
   SYNC.lastProbe=now;
-  var needFull=!SYNC.sig || (now-SYNC.fullAt)>SYNC_FULL_MS;
-  syncPulseTick(needFull);
+  fallbackTick();
 }
 function syncPulseTick(needFull){
   /* 5 分钟内试过一次 cp_pulse 且没建成：这几次直接走旧探针，别每次都多花一个失败请求 */
@@ -6362,7 +6465,41 @@ function syncPulseTick(needFull){
     fallbackTick();
   });
 }
+/* 版本号变了（{t,k}）：按 k 只把变的那一个库拉回来，别的库一个字节都不动 */
+function applyRev(v){
+  if(!v) return;
+  var k=String(v.k||'all');
+  if(k==='meta'){ try{ metaPull(true); }catch(e){} try{ matOrderPull(true); }catch(e){} return; }
+  if(k==='talk'){ try{ softReloadTalk(); }catch(e){} return; }
+  if(k==='bgm'){ try{ bgmCloudPull(); }catch(e){} return; }
+  if(k==='posts'||k==='events'||k==='mats'){ try{ refreshKind(k); }catch(e){} return; }
+  syncFull();
+}
+/* Realtime 推来的 rev 行（cp_meta 进了 publication 时才有）：秒级知道别人改了哪个库 */
+function revGot(v){
+  if(!v||typeof v!=='object'||v.t==null) return;
+  var t=String(v.t);
+  if(Date.now()-_revSelfAt<3000){ SYNC.mrev=t; return; }   /* 自己刚写的：只记版本，不用再拉自己的改动 */
+  if(SYNC.mrev===t) return;
+  SYNC.mrev=t;
+  applyRev(v);
+}
+/* 兜底探针：读一次版本号（1 个请求、约 100 字节），变了才去拉数据 */
 function fallbackTick(){
+  if(SYNC.fullAt && (Date.now()-SYNC.fullAt)>SYNC_FULL_MS){ syncFull(); return; }  /* 兜底：几小时整取一次 */
+  revRowFetch().then(function(v){
+    if(v&&v.t!=null){
+      var t=String(v.t);
+      if(!SYNC.mrev){ SYNC.mrev=t; syncFull(); return; }   /* 第一次：记下来再整取一次 */
+      if(t===SYNC.mrev) return;                            /* 没人动过：一个字节都不多拉 */
+      SYNC.mrev=t;
+      applyRev(v);
+      return;
+    }
+    legacyCounts();
+  }).catch(function(){ legacyCounts(); });
+}
+function legacyCounts(){
   syncCounts().then(function(cs){
     if(cs.indexOf(-1)>=0){
       if((Date.now()-SYNC.errAt)>300000){ SYNC.errAt=Date.now(); syncFull(); }
