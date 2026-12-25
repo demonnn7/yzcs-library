@@ -1633,6 +1633,17 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
     </div>
 
     <div class="fgroup">
+      <label>微博 cookie（可选）</label>
+      <input class="inp" id="setWbck" placeholder="SUB=…（整段粘进来也行，只会留下 SUB=…）" autocomplete="off">
+      <div class="hint" style="margin-top:6px">公开微博的图现在不配也能取。配一个登录态，才能取「仅粉丝可见」的微博；这里粘的只存在这台设备。</div>
+      <div class="mini-actions">
+        <button class="btn btn-g btn-sm" id="btnSaveWbck" type="button">记住（本机）</button>
+        <button class="btn btn-g btn-sm" id="btnWbCloud" type="button">看云端状态</button>
+      </div>
+      <div class="hint" id="wbCloudTip" style="margin-top:6px"></div>
+    </div>
+
+    <div class="fgroup">
       <label>建库 SQL</label>
       <textarea class="sql" id="sqlBox" readonly></textarea>
       <div class="mini-actions"><button class="btn btn-g btn-sm" id="btnCopySql">复制 SQL</button></div>
@@ -3959,8 +3970,18 @@ function bindForm(kind,item){
     autoCoverFor(u).then(function(src){
       if(!src){
         var st=window.__coverState||'';
+        var wb=/weibo\.(com|cn)/i.test(u);
+        var need=window.__coverNeed||'';
         if(st==='notjson'||st==='http404'||st==='http500'){
           toast('没取到封面：站点里没有 /api/cover 这个接口（functions/api/cover.js 要跟 index.html 一起传上去），先手动选一张');
+        }else if(need==='weibo_cookie_expired'){
+          toast('微博登录态失效了：设置里重新粘一次 cookie（或更新云端 WB_COOKIE），这次先手动选一张');
+        }else if(need==='weibo_login'||(wb && need==='weibo_cookie')){
+          toast('这条微博要登录才看得到（可能仅粉丝可见）：设置里粘一次 cookie 就能取，这次先手动选一张');
+        }else if(need==='xhs_login'){
+          toast('这条小红书没取到（笔记可能被删、私密，或链接不是 App 里复制的那种）：手动选一张');
+        }else if(need==='douyin_fail'){
+          toast('没从抖音拿到封面：用 App 里「分享 → 复制链接」那种 v.douyin.com 链接最稳，或手动选一张');
         }else{
           toast('没取到封面：这个链接不给封面图（或要登录才能看），手动选一张吧');
         }
@@ -4264,6 +4285,8 @@ function fillSettings(){
   $('#sbUrl').value=S.cfg.url||'';
   $('#sbKey').value=S.cfg.key||'';
   var ep=$('#setEp'); if(ep) ep.value=S.cfg.ep||'';
+  var wb=$('#setWbck'); if(wb) wb.value=wbckGet();
+  if($('#wbCloudTip')) checkWbCloud();
   $$('#modePick button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode')===S.cfg.mode); });
 }
 /* 上传接口的候选地址：设置里填的完整地址优先，其次同一个站点的 /api/upload */
@@ -4750,6 +4773,18 @@ function bind(){
     $$('#modePick button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode')===S.cfg.mode); });
     ensureView().then(function(){ toast(S.cfg.mode==='supabase'?'已连接':'已保存'); bgmCloudPull(); stopAudioCloudPull(); startRealtime(); });
   });
+  var wbk=$('#btnSaveWbck');
+  if(wbk) wbk.addEventListener('click',function(){
+    var v=String(($('#setWbck')||{}).value||'').trim();
+    /* 三种粘法都认：整段 cookie（只留 SUB=… 这一节）、"SUB=值"、只粘了值 */
+    var m=/SUB\s*=\s*[^;\s]+/.exec(v);
+    if(m) v=m[0].replace(/\s+/g,'');
+    else if(v && v.indexOf('=')<0) v='SUB='+v;
+    wbckSet(v);
+    toast(v?'微博 cookie 记住了（只存在这台设备）':'已清空微博 cookie');
+  });
+  var wbc=$('#btnWbCloud');
+  if(wbc) wbc.addEventListener('click',function(){ checkWbCloud(); });
   if($('#setEp')) $('#setEp').addEventListener('change',function(e){
     var v=String(e.target.value||'').trim();
     if(v && !/^https?:\/\//.test(v)){ toast('地址要以 https:// 开头'); return; }
@@ -5113,6 +5148,35 @@ function firstOf(list){
     });
   });
 }
+/* 微博单条要登录态才看得到，这里只把用户自己粘的 cookie 交给站上的 /api/cover，
+   存在本机 localStorage，不上传数据库、不进公共缓存 */
+function wbckGet(){ try{ return localStorage.getItem('cp_wbck')||''; }catch(e){ return ''; } }
+/* 云端（Cloudflare 环境变量 / KV）里有没有配微博 cookie —— 配了才是所有设备通用 */
+function checkWbCloud(){
+  var el=$('#wbCloudTip'); if(el){ el.style.color=''; el.textContent='检测中…'; }
+  return fetchT('/api/cover?probe=1',{headers:{accept:'application/json'}},8000)
+    .then(function(r){
+      var ct=r?String(r.headers.get('content-type')||''):'';
+      if(!r||!r.ok||ct.indexOf('json')<0) throw new Error('noapi');
+      return r.json();
+    })
+    .then(function(j){
+      var w=(j&&j.weibo)||{};
+      if(el){
+        el.textContent=w.configured
+          ? ('云端：已配置微博 cookie（所有设备都能用'+(w.fromKV?'，并且会自动续期':'')+'）')
+          : '云端：没配置 —— 公开微博照样能取，只有「仅粉丝可见」的取不到';
+      }
+      return w;
+    })
+    .catch(function(){
+      if(el){ el.style.color='#E0704A'; el.textContent='云端：问不到 /api/cover（函数没部署？），先按本机 cookie 用'; }
+      return null;
+    });
+}
+function wbckSet(v){
+  try{ if(v) localStorage.setItem('cp_wbck',v); else localStorage.removeItem('cp_wbck'); }catch(e){}
+}
 function autoCoverFor(url){
   url=String(url||'').trim();
   if(!/^https?:\/\//i.test(url)) return Promise.resolve('');
@@ -5125,16 +5189,36 @@ function autoCoverFor(url){
   /* 自己站的接口：边缘节点直接去抓页面里的 og:image（微博还会走它的首图接口）
      顺便记下「接口到底有没有部署」，这样失败时能告诉用户真正的原因 */
   window.__coverState='unknown';
-  function viaApi(){
-    return fetchT('/api/cover?url='+encodeURIComponent(url),{headers:{accept:'application/json'}},9000)
-      .then(function(r){
-        if(!r){ window.__coverState='neterr'; return null; }
-        if(!r.ok){ window.__coverState='http'+r.status; return null; }
-        var ct=String(r.headers.get('content-type')||'');
-        if(ct.indexOf('json')<0){ window.__coverState='notjson'; return null; }  /* 返回的是 404 页面 = 函数没部署 */
-        return r.json().then(function(j){ window.__coverState='ok'; return (j&&j.cover)||''; });
-      })
+  function parseApi(r){
+    if(!r){ window.__coverState='neterr'; return null; }
+    if(!r.ok){ window.__coverState='http'+r.status; return null; }
+    var ct=String(r.headers.get('content-type')||'');
+    if(ct.indexOf('json')<0){ window.__coverState='notjson'; return null; }  /* 返回的是 404 页面 = 函数没部署 */
+    return r.json().then(function(j){
+      window.__coverState='ok';
+      window.__coverNeed=(j&&j.need)||'';
+      return (j&&j.cover)||'';
+    });
+  }
+  function viaGet(){
+    var ck=wbckGet();
+    var q='/api/cover?url='+encodeURIComponent(url)+(ck?'&ck='+encodeURIComponent(ck):'');
+    return fetchT(q,{headers:{accept:'application/json'}},9000)
+      .then(parseApi)
       .catch(function(){ if(window.__coverState==='unknown') window.__coverState='neterr'; return ''; });
+  }
+  function viaApi(){
+    var ck=wbckGet();
+    var opt={method:'POST',headers:{'content-type':'application/json',accept:'application/json'},
+      body:JSON.stringify({url:url,ck:ck||''})};
+    return fetchT('/api/cover',opt,9000)
+      .then(function(r){
+        var ct=r?String(r.headers.get('content-type')||''):'';
+        /* 线上还是旧版只认 GET 的函数（POST 回 405 / 空白），就退回 GET，不至于一张都取不到 */
+        if(r && r.ok && ct.indexOf('json')>=0) return parseApi(r);
+        return viaGet();
+      })
+      .catch(function(){ return viaGet(); });
   }
   /* 公共代理 3：jina reader，把页面转成 markdown，取第一张图 */
   function viaJina(){
