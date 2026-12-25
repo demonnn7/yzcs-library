@@ -122,6 +122,14 @@ body.mo-lock,body.mo-lock *{
   -webkit-user-select:none!important;
   user-select:none!important;
   -webkit-user-drag:none;
+}
+/* 安卓不支持 -webkit-touch-callout，长按图片会弹「保存图片」，
+   只能靠禁掉图片自身的 drag/长按响应 + JS 拦 contextmenu 兜住 */
+body.mo-lock img,body.mo-lock picture,body.mo-lock video{
+  -webkit-user-drag:none!important;
+  -webkit-user-select:none!important;
+  user-select:none!important;
+  pointer-events:none!important;
 }   /* .btn 自带 display:inline-flex，会把 hidden 属性顶掉，这里兜回来 */
 .sdot{width:6px;height:6px;border-radius:50%;background:#4ED08A;box-shadow:0 0 8px #4ED08A;flex-shrink:0}
 .mode-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;font-size:11px;color:var(--ink2);background:var(--card);border:1px solid var(--line);white-space:nowrap}
@@ -4226,6 +4234,8 @@ function openMatOrder(){
   $('#mTitle').textContent='调整顺序';
   $('#mFoot').innerHTML='<button class="btn btn-g" data-act="close">关闭</button>';
   openModal();
+  /* 整个弹窗开着的时候都上锁：说明文字、表格、底下的卡片一律不许长按出菜单 */
+  try{ document.body.classList.add('mo-lock'); }catch(e){}
   moPaint();
   var body=$('#mBody');
   if(!body) return;
@@ -4271,16 +4281,15 @@ function openMatOrder(){
       tr.style.opacity='.95'; tr.style.cursor='grabbing';
       tr.style.outline='2px solid var(--b)'; tr.style.outlineOffset='-2px';
       Array.prototype.forEach.call(tr.querySelectorAll('td'),function(td){ td.style.backgroundColor='var(--b-glow, rgba(255,142,107,.16))'; });
-      moUnlock();
-      document.body.classList.add('mo-lock');
+      try{ document.body.classList.add('mo-lock'); }catch(err){}
       var sc=moSc();
       if(sc){ sc.style.touchAction='none'; if(MD.touch) sc.style.overflow='hidden'; }
       try{ if(navigator.vibrate) navigator.vibrate(12); }catch(err){}
       moTrack();
       if(!MRaf) MRaf=requestAnimationFrame(moAuto);
     }
+    /* 只清临时的行内样式；mo-lock 这个类归弹窗管，开着的期间一直留着 */
     function moUnlock(){
-      try{ document.body.classList.remove('mo-lock'); }catch(err){}
       try{ document.body.style.removeProperty('-webkit-user-select'); }catch(err){}
       document.body.style.userSelect='';
     }
@@ -4317,19 +4326,19 @@ function openMatOrder(){
       if(!MD) return;
       var y=e.touches[0].clientY;
       if(!MD.active){
-        if(Math.abs(y-MD.sy)>8){ clearTimeout(MD.timer); MD.timer=null; MD=null; moUnlock(); }   /* 只是想滚列表：让给浏览器 */
+        if(Math.abs(y-MD.sy)>8){ clearTimeout(MD.timer); MD.timer=null; MD=null; }   /* 只是想滚列表：让给浏览器 */
         return;
       }
       if(e.cancelable) e.preventDefault();     /* 进入拖动后：别再让页面/列表跟着滚 */
       MD.y=y;
       moTrack();
     },{passive:false});
-    body.addEventListener('touchend',function(){ if(MD) moEnd(); else moUnlock(); });
+    body.addEventListener('touchend',function(){ if(MD) moEnd(); });
     body.addEventListener('touchcancel',function(){
       if(MD&&MD.active) moEnd();
-      else if(MD){ clearTimeout(MD.timer); MD.timer=null; MD=null; moUnlock(); }
+      else if(MD){ clearTimeout(MD.timer); MD.timer=null; MD=null; }
     });
-    body.addEventListener('contextmenu',function(e){ if(MD) e.preventDefault(); });
+    body.addEventListener('contextmenu',function(e){ if(document.body.classList.contains('mo-lock')) e.preventDefault(); });   /* 只在排序弹窗上锁期间吞掉长按菜单，别的弹窗照常 */
     /* ---------- 电脑：pointer ---------- */
     body.addEventListener('pointerdown',function(e){
       if(e.pointerType==='touch') return;          /* 手指走上面那套 */
@@ -4926,8 +4935,12 @@ function saveLB(){
   });
 }
 
+document.addEventListener('selectstart',function(e){
+  if(document.body.classList.contains('mo-lock')) e.preventDefault();
+},true);
 function openModal(){ $('#mMeta').style.display=''; $('#modal').classList.add('on'); $('#ov').classList.add('on'); document.body.classList.add('locked'); }
 function closeModal(){
+  try{ document.body.classList.remove('mo-lock'); }catch(e){}
   $('#modal').classList.remove('on');
   if(!$('#sheet').classList.contains('on')){ $('#ov').classList.remove('on'); document.body.classList.remove('locked'); }
 }
