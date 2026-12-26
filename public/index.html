@@ -2,6 +2,8 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<!--BUILD:20261226b-->
+<meta name="site-build" content="20261226b">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>宇子丞说 · 档案</title>
 <script>try{var t=localStorage.getItem('cp_theme');if(t)document.documentElement.setAttribute('data-theme',t);
@@ -1160,6 +1162,7 @@ html:not([data-theme=light]) .tsg-stage{background:#17142A}
 .libchip:hover{background:var(--card2);color:var(--ink)}
 .pochips{cursor:grab}
 .pochips .libchip[draggable="true"]{cursor:grab}
+.pochips .libchip{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .pochips .libchip.dragging{opacity:.45;outline:2px dashed var(--ink3);outline-offset:1px}
 .chipx{font-style:normal;font-size:12px;line-height:1;opacity:.32;padding:0 1px;margin-left:2px;
   border-radius:2px;transition:.15s;cursor:pointer}
@@ -2837,7 +2840,7 @@ function metaRowIn(row){
 }
 /* 切回这个标签页 / 窗口重新获得焦点时，顺手把数据库里那份拉回来（10 秒节流），别的设备改完这边就跟着变 */
 try{
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ try{ metaPull(); }catch(e){} } });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ try{ metaPull(); }catch(e){} try{ window.__aboutPull&&window.__aboutPull(); }catch(e){} } });
   window.addEventListener('focus',function(){ try{ metaPull(); }catch(e){} });
 }catch(e){}
 /* 云端拉回来以后，把已经打开着的推文表单里的平台 / 标签芯片就地换新（保留已选中项） */
@@ -4036,6 +4039,81 @@ function bindPoChips(boxId, getList, setList, newId, addId){
     dragEl.classList.remove('dragging'); dragEl=null;
     var order=Array.prototype.map.call(box.querySelectorAll('.libchip'),function(c){ return c.getAttribute('data-v'); });
     setList(order);
+  });
+  /* ---------- 手机：HTML5 draggable 在手机浏览器上根本不生效，另走原生 touch ----------
+     按住 0.32 秒进入拖动（短了会一碰就拖、没法点选），拖起来以后芯片跟着手指换位，
+     松手即保存。没进入拖动的轻点仍算「选中 / 删掉」——拖完那一下的 click 要吞掉。 */
+  var TC=null, lastDragAt=0;
+  /* 拖完的残余 click 在捕获阶段就掐掉，别让它把芯片又切换成选中态 */
+  box.addEventListener('click',function(e){
+    if(Date.now()-lastDragAt<450){ e.preventDefault(); e.stopPropagation(); }
+  },true);
+  function chipMoveTo(el, ref){
+    if(ref===el) return;
+    if(ref? (el.nextSibling===ref) : (el.parentNode&&el.parentNode.lastElementChild===el)) return;
+    box.insertBefore(el, ref||null);
+  }
+  box.addEventListener('touchstart',function(e){
+    if(e.touches.length!==1) return;
+    var c=e.target.closest('.libchip'); if(!c) return;
+    /* 按下就吞掉默认行为：不弹长按菜单、也不让浏览器把这次触摸判成“滚动”而发 touchcancel
+       （之前 passive:true 就是这样把拖动掐断的，手指一动拖动就没了） */
+    if(e.cancelable) e.preventDefault();
+    TC={el:c, tgt:e.target, x:e.touches[0].clientX, y:e.touches[0].clientY,
+        active:false, moved:false, timer:null};
+    if(TC.timer) clearTimeout(TC.timer);
+    TC.timer=setTimeout(function(){
+      if(!TC||TC.moved) return;
+      TC.active=true;
+      TC.el.classList.add('dragging');
+      try{ if(navigator.vibrate) navigator.vibrate(12); }catch(err){}
+    },320);
+  },{passive:false});
+  box.addEventListener('touchmove',function(e){
+    if(!TC) return;
+    var x=e.touches[0].clientX, y=e.touches[0].clientY;
+    if(!TC.active){
+      if(Math.abs(x-TC.x)>8||Math.abs(y-TC.y)>8){          /* 想翻页 / 想点别处：放它走 */
+        TC.moved=true; clearTimeout(TC.timer); TC.timer=null;
+      }
+      return;
+    }
+    if(e.cancelable) e.preventDefault();                   /* 拖起来以后页面别跟着滚 */
+    var chips=Array.prototype.slice.call(box.querySelectorAll('.libchip')), tgt=null;
+    for(var i=0;i<chips.length;i++){
+      var c=chips[i]; if(c===TC.el) continue;
+      var r=c.getBoundingClientRect();
+      if(y<r.top){ tgt={el:c,before:true}; break; }        /* 已经越过这一行，插到它前面 */
+      if(y<=r.bottom){                                     /* 同一行：看左右 */
+        if(x<r.left+r.width/2){ tgt={el:c,before:true}; break; }
+        continue;
+      }
+    }
+    if(tgt) chipMoveTo(TC.el, tgt.before? tgt.el : tgt.el.nextSibling);
+    else if(box.lastElementChild!==TC.el) box.appendChild(TC.el);
+  },{passive:false});
+  box.addEventListener('touchend',function(){
+    if(!TC) return;
+    clearTimeout(TC.timer); TC.timer=null;
+    var was=TC.active, el=TC.el, tgt=TC.tgt, moved=TC.moved; TC=null;
+    if(!was){
+      /* 没进入拖动、也没在滑：按下时被 preventDefault 掐掉了默认 click，这里补一次，
+         芯片的「选中 / 删除」照旧好使 */
+      if(!moved && tgt && tgt.dispatchEvent){
+        try{ tgt.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window})); }catch(err){}
+      }
+      return;
+    }
+    lastDragAt=Date.now();
+    el.classList.remove('dragging');
+    var order=Array.prototype.map.call(box.querySelectorAll('.libchip'),function(c){ return c.getAttribute('data-v'); });
+    setList(order);
+  });
+  box.addEventListener('touchcancel',function(){
+    if(!TC) return;
+    clearTimeout(TC.timer);
+    if(TC.active){ TC.el.classList.remove('dragging'); lastDragAt=Date.now(); }
+    TC=null;
   });
   /* 点芯片 = 选中；点 × = 从清单删除 */
   box.addEventListener('click',function(e){
@@ -6709,7 +6787,7 @@ function syncPulseTick(needFull){
 function applyRev(v){
   if(!v) return;
   var k=String(v.k||'all');
-  if(k==='meta'){ try{ metaPull(true); }catch(e){} try{ matOrderPull(true); }catch(e){} try{ evOrderPull(true); }catch(e){} return; }
+  if(k==='meta'){ try{ metaPull(true); }catch(e){} try{ matOrderPull(true); }catch(e){} try{ evOrderPull(true); }catch(e){} try{ window.__aboutPull&&window.__aboutPull(true); }catch(e){} return; }
   if(k==='talk'){ try{ softReloadTalk(); }catch(e){} return; }
   if(k==='bgm'){ try{ bgmCloudPull(); }catch(e){} return; }
   if(k==='posts'||k==='events'||k==='mats'){ try{ refreshKind(k); }catch(e){} return; }
@@ -6754,13 +6832,18 @@ function legacyCounts(){
 
 /* ---------- 版本检测：部署了新文件后，已经打开的页面会自动跟进 ---------- */
 var VER={tag:'',timer:0,busy:false};
+var MY_BUILD='20261226b';      /* 与 <head> 里那行 BUILD 注释保持一致，改地址要一起改 */
+function hardReload(){
+  try{ location.replace(location.pathname+'?u='+Date.now()+location.hash); }
+  catch(e){ location.reload(); }
+}
 function verBar(){
   var el=$('#verBar');
   if(el) return el;
   el=document.createElement('div');
   el.id='verBar';
   el.innerHTML='<span>站点已更新到新版本，点这里刷新就能看到</span><button type="button">立即刷新</button>';
-  el.addEventListener('click',function(){ location.reload(); });
+  el.addEventListener('click',function(){ hardReload(); });
   document.body.appendChild(el);
   return el;
 }
@@ -6776,12 +6859,21 @@ function verIdle(){
 }
 function verApply(tag){
   if(!tag) return;
-  if(!VER.tag){ VER.tag=tag; return; }     /* 第一次只记下来 */
+  if(!VER.tag){
+    VER.tag=tag;                            /* 第一次只记下来 */
+    /* 但“记下来”前先对一眼自己的版本号：线上是 build:xxx，而我这份是 MY_BUILD。
+       两个不一样，说明这次加载命中的是缓存里的旧页面 —— 直接带时间戳重载，拿新的。 */
+    if(String(tag).indexOf('build:')===0){
+      var mine=(typeof MY_BUILD!=='undefined')?MY_BUILD:'';
+      if(mine && String(tag).slice(6)!==mine) hardReload();
+    }
+    return;
+  }
   if(tag===VER.tag) return;                /* 没变 */
   VER.tag=tag;
   if(verIdle()){
     toast('站点已更新，正在刷新…');
-    setTimeout(function(){ location.reload(); },1200);
+    setTimeout(hardReload,1200);
   }else{
     verBar();
   }
@@ -6817,6 +6909,7 @@ function initVer(){
 }
 
 function boot(){
+  try{ if(location.search&&location.search.indexOf('u=')>=0) history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
   var scrollMem=scrollMemRead();      /* 刷新前停在哪，回来就停在哪 */
   loadCfg();
   try{ vsApply(vsLoad()); }catch(e){}  /* 刷新前的筛选条件、正在看的帖子，原样回来 */
@@ -10262,50 +10355,93 @@ function drawBoy(x,y,C,f){
     if(aboutBody) aboutBody.hidden=false;
     renderAbout();
   }
+  /* —— 指南的存取 ——
+     以前存在 cp_site 表里，而那张表对访客只有读权限：保存必然失败（当前页面看着改了，一刷新就回原文，
+     换台设备更是各看各的）。现在统一存 cp_meta（和平台 / 标签清单同一张表，能读能写），
+     本机再留一份副本用于秒开，任何一次保存都会写进数据库，所有设备拉的都是同一份。 */
+  function aboutCacheSave(){
+    try{ localStorage.setItem(K_ABOUT, JSON.stringify({about_how:ABOUT.how, about_us:ABOUT.us})); }catch(e){}
+  }
+  var aboutErr='';
+  function aboutPush(key,val){
+    return sb().from('cp_meta').upsert({k:key, v:val, updated_at:new Date().toISOString()},{onConflict:'k'})
+      .then(function(r){
+        if(r&&r.error){ aboutErr=r.error.message||''; return false; }
+        aboutErr='';
+        try{ bumpRev('meta'); }catch(e){}
+        return true;
+      }).catch(function(e){ aboutErr=(e&&e.message)||''; return false; });
+  }
+  var _aboutPulledAt=0;
+  function aboutPull(force){
+    if(S.cfg.mode!=='supabase') return Promise.resolve(false);
+    if(!force && Date.now()-_aboutPulledAt<15000) return Promise.resolve(false);
+    _aboutPulledAt=Date.now();
+    var KEYS=['about_how','about_us'], NM={about_how:'how',about_us:'us'};
+    return sb().from('cp_meta').select('k,v').in('k',KEYS).then(function(r){
+      if(r.error) throw new Error(r.error.message);
+      var rows={}; (r.data||[]).forEach(function(x){ if(x&&x.k) rows[x.k]=x; });
+      var got=false, missing=[];
+      KEYS.forEach(function(k){
+        var row=rows[k];
+        if(!row){ missing.push(k); return; }
+        var v=String(row.v==null?'':row.v), nm=NM[k];
+        if(v.trim() && ABOUT[nm]!==v){ ABOUT[nm]=v; got=true; }
+      });
+      if(got){ aboutCacheSave(); renderAbout(); }
+      if(missing.length) aboutMigrate(missing,NM);
+      return got;
+    }).catch(function(){ return false; });
+  }
+  /* 云端 cp_meta 里还没有这一行：把本机副本 / 老表 cp_site 里的内容搬上去一次，别让以前写过的字白白丢掉。
+     只有云端完全没这行才搬，云端有内容永远不会被本机覆盖。 */
+  function aboutMigrate(keys,NM){
+    var local={}; try{ local=JSON.parse(localStorage.getItem(K_ABOUT)||'{}')||{}; }catch(e){}
+    function pushAll(old){
+      keys.forEach(function(k){
+        var v=String(local[k]||(old&&old[k])||'');
+        if(!v.trim()) return;
+        var nm=NM[k];
+        if(!ABOUT[nm] || ABOUT[nm]===ABOUT_DEF[nm]){ ABOUT[nm]=v; aboutCacheSave(); renderAbout(); }
+        aboutPush(k,v);
+      });
+    }
+    try{
+      sb().from('cp_site').select('key,value').in('key',keys).then(function(r){
+        var old={};
+        if(!r.error && r.data) r.data.forEach(function(x){ if(x&&x.key && String(x.value||'').trim()) old[x.key]=String(x.value); });
+        pushAll(old);
+      }).catch(function(){ pushAll(null); });
+    }catch(e){ pushAll(null); }
+  }
   function aboutSave(){
     var ta=$('aboutTa'); if(!ta) return;
     var val=ta.value;
     ABOUT[aboutTab]=val;
     aboutCloseEdit();
     var key=ABOUT_KEY[aboutTab];
+    aboutCacheSave();
     if(S.cfg.mode==='supabase'){
       toast('保存中…',0);
-      try{
-        sb().from('cp_site').upsert({ key:key, value:val, updated_at:new Date().toISOString() }).then(function(r){
-          if(r.error) toast('没存上：'+r.error.message+'（先在设置里跑一次建库 SQL）');
-          else toast('已保存，所有人都会看到');
-        }).catch(function(e){ toast('没存上：'+((e&&e.message)||'网络问题')); });
-      }catch(e){ toast('没存上：'+e.message); }
+      aboutPush(key,val).then(function(ok){
+        if(ok) toast('已保存，所有设备都会看到');
+        else toast('没同步到云端：'+(aboutErr||'网络问题')+'（本机已保存）',6000);
+      });
     }else{
-      try{
-        var o={}; try{ o=JSON.parse(localStorage.getItem(K_ABOUT)||'{}')||{}; }catch(e){}
-        o[key]=val; localStorage.setItem(K_ABOUT,JSON.stringify(o));
-      }catch(e){}
       toast('已保存（只在这台设备上生效）');
     }
   }
+  window.__aboutPull=function(f){ return aboutPull(f); };   /* 给外层的版本同步 / 切回页面用 */
   function aboutLoad(){
-    if(S.cfg.mode!=='supabase'){
-      try{
-        var o=JSON.parse(localStorage.getItem(K_ABOUT)||'{}')||{};
-        if(o.about_how) ABOUT.how=o.about_how;
-        if(o.about_us) ABOUT.us=o.about_us;
-      }catch(e){}
-      renderAbout();
-      return;
-    }
+    /* 本机副本先顶上：秒开，断网也看得到自己写过的 */
     try{
-      sb().from('cp_site').select('key,value').then(function(r){
-        if(r.error||!r.data) return;
-        r.data.forEach(function(x){
-          var v=String(x.value==null?'':x.value);
-          if(!v.trim()) return;
-          if(x.key==='about_how') ABOUT.how=v;
-          if(x.key==='about_us') ABOUT.us=v;
-        });
-        renderAbout();
-      }).catch(function(){});
+      var o=JSON.parse(localStorage.getItem(K_ABOUT)||'{}')||{};
+      if(o.about_how) ABOUT.how=o.about_how;
+      if(o.about_us) ABOUT.us=o.about_us;
     }catch(e){}
+    renderAbout();
+    if(S.cfg.mode!=='supabase') return;
+    aboutPull(true);          /* 云端有就以云端为准：别的设备改完，这边切回来就能跟上 */
   }
   function openAbout(t){
     aboutTab=t||'how'; aboutCloseEdit();
