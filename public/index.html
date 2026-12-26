@@ -125,6 +125,9 @@ body.mo-lock,body.mo-lock *{
 }
 /* 安卓不支持 -webkit-touch-callout，长按图片会弹「保存图片」，
    只能靠禁掉图片自身的 drag/长按响应 + JS 拦 contextmenu 兜住 */
+body.mo-lock>header.top,body.mo-lock>main,body.mo-lock>.tabbar,body.mo-lock>.foot{
+  pointer-events:none!important;
+}
 body.mo-lock img,body.mo-lock picture,body.mo-lock video{
   -webkit-user-drag:none!important;
   -webkit-user-select:none!important;
@@ -4297,7 +4300,7 @@ function openMatOrder(){
       if(MD&&MD.timer){ clearTimeout(MD.timer); MD.timer=null; }
       moStopAuto();
       moUnlock();
-      var sc=moSc(); if(sc){ sc.style.touchAction=''; sc.style.overflow=''; }
+      var sc=moSc(); if(sc){ sc.style.touchAction=''; sc.style.overflow=''; sc.style.webkitOverflowScrolling=''; }
       var d=MD; MD=null;
       Array.prototype.forEach.call(body.querySelectorAll('tr'),function(tr){
         tr.style.opacity=''; tr.style.cursor='grab'; tr.style.outline=''; tr.style.outlineOffset='';
@@ -4313,20 +4316,33 @@ function openMatOrder(){
       toast('顺序已保存');
     }
     /* ---------- 手机：原生 touch ---------- */
+    /* 说明文字这种纯文本块不需要滑动/点击：按下就吞掉默认行为，
+       长按既不会选中文字，也不会被浏览器认成"长按识别" */
     body.addEventListener('touchstart',function(e){
+      if(document.body.classList.contains('mo-lock') && (e.target.closest('.hint')||e.target.closest('[data-nosel]'))){ if(e.cancelable) e.preventDefault(); return; }
       if(e.touches.length!==1) return;
-      if(e.target.closest('button')) return;
+      if(e.target.closest('button')) return;          /* ↑↓ 按钮走原生点击 */
       var tr=e.target.closest('tr[data-moid]'); if(!tr) return;
-      MD={tr:tr, id:tr.getAttribute('data-moid'), sy:e.touches[0].clientY, y:e.touches[0].clientY, active:false, timer:null, touch:true};
-      /* 手指一落下就上锁：iOS 的长按菜单是按下约半秒后弹的，等激活（0.4s）再锁就晚了 */
+      /* ★ 关键：在表格行上按下就直接吞掉默认行为。
+         长按菜单 / 选文字 / 长按识图 全是默认行为派生的，掐掉它任何浏览器都弹不出来。
+         代价是浏览器不再帮我们滚列表，所以下面自己接管竖向滚动（跟手，无惯性）。 */
+      if(e.cancelable) e.preventDefault();
+      var sc0=moSc();
+      MD={tr:tr, id:tr.getAttribute('data-moid'), sy:e.touches[0].clientY, y:e.touches[0].clientY,
+          active:false, scrolling:false, sc0:sc0?sc0.scrollTop:0, timer:null, touch:true};
       try{ document.body.classList.add('mo-lock'); }catch(err){}
-      MD.timer=setTimeout(function(){ if(!MD) return; MD.timer=null; moActivate(); },400);
-    },{passive:true});
+      MD.timer=setTimeout(function(){ if(!MD||MD.scrolling) return; MD.timer=null; moActivate(); },400);
+    },{passive:false});
     body.addEventListener('touchmove',function(e){
       if(!MD) return;
+      if(e.cancelable) e.preventDefault();            /* 既然默认行为已被吞掉，这里也别让页面跟着动 */
       var y=e.touches[0].clientY;
       if(!MD.active){
-        if(Math.abs(y-MD.sy)>8){ clearTimeout(MD.timer); MD.timer=null; MD=null; }   /* 只是想滚列表：让给浏览器 */
+        var dy=y-MD.sy;
+        if(Math.abs(dy)>8){                            /* 只是想翻列表：自己滚，跟手滚 */
+          MD.scrolling=true;
+          var sc=moSc(); if(sc) sc.scrollTop=MD.sc0-dy;
+        }
         return;
       }
       if(e.cancelable) e.preventDefault();     /* 进入拖动后：别再让页面/列表跟着滚 */
