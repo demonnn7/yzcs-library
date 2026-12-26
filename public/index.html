@@ -2,8 +2,8 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<!--BUILD:20261226i-->
-<meta name="site-build" content="20261226i">
+<!--BUILD:20261226j-->
+<meta name="site-build" content="20261226j">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>宇子丞说 · 档案</title>
 <script>try{var t=localStorage.getItem('cp_theme');if(t)document.documentElement.setAttribute('data-theme',t);
@@ -4497,11 +4497,16 @@ function renderMats(){
   S.ma.path=path;
   var pid=path.length? String(path[path.length-1].id) : '';
   var here=all.filter(function(m){ return matParent(m)===pid; });
-  /* 文件夹也受分类筛选：父级定了分类，子文件夹跟着一起进出 */
-  var folders=here.filter(matIsFolder).filter(function(f){
-    return !S.ma.kind || matEffKind(f)===S.ma.kind;
-  });
-  var goods=here.filter(function(m){ return !matIsFolder(m); });
+  /* 搜索时穿透文件夹：不管当前在哪一层，全库一起找 ——
+     文件夹按名字匹配，物料按名字/来源/关键词匹配，找到就都摆出来 */
+  var qstr=String(S.ma.q||'').trim();
+  var searching=!!qstr;
+  var folders=(searching
+      ? all.filter(matIsFolder).filter(function(f){ return tokens([f.title,f.keywords].join(' '), qstr); })
+      : here.filter(matIsFolder)
+    ).filter(function(f){ return !S.ma.kind || matEffKind(f)===S.ma.kind; });
+  var goods=searching ? all.filter(function(m){ return !matIsFolder(m); })
+                      : here.filter(function(m){ return !matIsFolder(m); });
 
   /* 面包屑：全部 › 文件夹 › 子文件夹 */
   var cb=$('#maCrumbs');
@@ -4518,18 +4523,24 @@ function renderMats(){
     }
   }
 
+  /* 先按「视角 + 分类 + 关键词」筛一遍（先不管年份），标签计数和年份按钮都按它算 */
+  var baseList=(function(){
+    var keep=S.ma.year; S.ma.year='';
+    var r=filteredMats(goods);
+    S.ma.year=keep;
+    return r;
+  })();
+
   $$('#maKind button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-kind')===S.ma.kind); });
   $$('#maWho .ptab').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-who')===S.ma.who); });
   $$('#maWho .ptab').forEach(function(b){
     var wn=b.getAttribute('data-who');
-    var n=(wn==='omni')?goods.length:goods.filter(function(m){ return matPV(m).indexOf(wn)>=0; }).length;
+    var n=(wn==='omni')?baseList.length:baseList.filter(function(m){ return matPV(m).indexOf(wn)>=0; }).length;
     b.setAttribute('data-n',n);
   });
 
   var ym={};
-  goods.forEach(function(m){
-    if((S.ma.who==='a'||S.ma.who==='b') && matPV(m).indexOf(S.ma.who)<0) return;
-    if(S.ma.kind && m.kind!==S.ma.kind) return;
+  baseList.forEach(function(m){
     if(m.date){ var y=yearOf(m.date); ym[y]=(ym[y]||0)+1; }
   });
   var years=Object.keys(ym).sort(function(a,b){ return b-a; });
@@ -4537,10 +4548,15 @@ function renderMats(){
     return '<button class="ybtn'+(S.ma.year===y?' on':'')+'" data-mayear="'+y+'"><span>'+y+'</span><span class="c">'+ym[y]+'</span></button>';
   }).join('') : '<span class="hint" style="align-self:center">暂无年份</span>';
 
-  var list=filteredMats(goods);
+  var list=S.ma.year ? baseList.filter(function(m){ return yearOf(m.date)===S.ma.year; }) : baseList;
   $('#maCount').textContent='共 '+list.length+' 件'+(folders.length?(' · '+folders.length+' 个文件夹'):'');
   var body=$('#maBody');
   if(!folders.length && !list.length){
+    if(searching){
+      body.innerHTML='<div class="empty"><div class="empty-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="11" cy="11" r="7"/><path d="M16.2 16.2 21 21"/></svg></div>'+
+        '<h3>没搜到相关内容</h3><p>换个关键词试试，或者清空搜索框看看全部</p></div>';
+      return;
+    }
     body.innerHTML = pid
       ? emptyBox('这个文件夹还是空的','可以放物料进来，也可以再建一个子文件夹','新增物料','mats')
       : emptyBox('还没有物料','把图片、视频或有用链接放进来','新增物料','mats');
@@ -7296,7 +7312,7 @@ function legacyCounts(){
 
 /* ---------- 版本检测：部署了新文件后，已经打开的页面会自动跟进 ---------- */
 var VER={tag:'',timer:0,busy:false};
-var MY_BUILD='20261226i';      /* 与 <head> 里那行 BUILD 注释保持一致，改地址要一起改 */
+var MY_BUILD='20261226j';      /* 与 <head> 里那行 BUILD 注释保持一致，改地址要一起改 */
 function hardReload(){
   try{ location.replace(location.pathname+'?u='+Date.now()+location.hash); }
   catch(e){ location.reload(); }
