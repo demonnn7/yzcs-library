@@ -2,8 +2,8 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<!--BUILD:20261226b-->
-<meta name="site-build" content="20261226b">
+<!--BUILD:20261226c-->
+<meta name="site-build" content="20261226c">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>宇子丞说 · 档案</title>
 <script>try{var t=localStorage.getItem('cp_theme');if(t)document.documentElement.setAttribute('data-theme',t);
@@ -1001,7 +1001,11 @@ button,input,textarea,select{font-family:var(--px)!important}
 .tsg-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 10px;
   border-bottom:var(--lb2) solid var(--line);background:var(--card2);
   font-size:9.5px;letter-spacing:.12em;color:var(--ink);opacity:.82}
-.tsg-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tsg-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:0}
+.tsg-name i{font-style:normal;display:inline-block;white-space:nowrap}
+.tsg-name.roll{text-overflow:clip}
+.tsg-name.roll i{animation:tsgMarquee 8s linear infinite;will-change:transform}
+@keyframes tsgMarquee{0%{transform:translateX(0)}100%{transform:translateX(var(--roll,-50%))}}
 .tsg-score{display:inline-flex;align-items:center;gap:9px;flex-shrink:0}
 .tsg-score i{font-style:normal;color:var(--b);font-size:11px;letter-spacing:0}
 .tsg-score b{color:var(--ink);font-size:12px;font-weight:400;min-width:12px;text-align:right}
@@ -1515,7 +1519,7 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
 
           <div class="ts-game" id="cpRun">
             <div class="tsg-hd">
-              <span class="tsg-name">一起出发，捡满一筐心动吧！</span>
+              <span class="tsg-name" title="一起出发，捡满一筐心动吧！"><i>一起出发，捡满一筐心动吧！</i></span>
               <span class="tsg-score"><i>♥</i><b id="tsgHeart">0</b><em id="tsgBest">最高 0</em><button type="button" class="tsg-rank" id="tsgRank">排行榜</button></span>
             </div>
             <div class="tsg-stage">
@@ -1594,7 +1598,8 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
         <input id="tlQ" type="search" placeholder="搜标题、内容、标签、日期、关键字" autocomplete="off">
       </div>
-      <div class="seg" id="modeSeg" style="margin-left:auto">
+      <div class="seg" id="tlSort" style="margin-left:auto"><button data-sort="desc" class="on">最新</button><button data-sort="asc">最早</button></div>
+      <div class="seg" id="modeSeg">
         <button data-mode="card" class="on">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/></svg>卡片</button>
         <button data-mode="axis">
@@ -1613,7 +1618,6 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
           <button class="btn btn-g btn-sm" id="tlRangeGo" type="button">确认</button>
           <button class="btn btn-g btn-sm" id="tlClearDate" type="button">清除</button>
         </div>
-        <div class="seg" id="tlSort" style="margin-left:auto"><button data-sort="desc" class="on">最新</button><button data-sort="asc">最早</button></div>
       </div>
     </section>
 
@@ -6832,7 +6836,7 @@ function legacyCounts(){
 
 /* ---------- 版本检测：部署了新文件后，已经打开的页面会自动跟进 ---------- */
 var VER={tag:'',timer:0,busy:false};
-var MY_BUILD='20261226b';      /* 与 <head> 里那行 BUILD 注释保持一致，改地址要一起改 */
+var MY_BUILD='20261226c';      /* 与 <head> 里那行 BUILD 注释保持一致，改地址要一起改 */
 function hardReload(){
   try{ location.replace(location.pathname+'?u='+Date.now()+location.hash); }
   catch(e){ location.reload(); }
@@ -6986,6 +6990,27 @@ boot();
   var cv=document.getElementById('tsgCanvas'); if(!cv||!cv.getContext) return;
   var wrap=document.getElementById('cpRun'), ctx=cv.getContext('2d');
   var hEl=document.getElementById('tsgHeart'), bEl=document.getElementById('tsgBest'), tip=document.getElementById('tsgHint');
+  /* 标题在窄屏会被挤断：先量一次，装不下就复制一份做成循环滚动（装得下就安静待着） */
+  var _nmT=null;
+  function tsgNameFit(){
+    var box=document.querySelector('.tsg-name'); if(!box) return;
+    var it=box.querySelector('i'); if(!it) return;
+    if(it.getAttribute('data-o')===null) it.setAttribute('data-o', it.textContent);
+    var o=it.getAttribute('data-o');
+    box.classList.remove('roll'); it.style.animation=''; it.style.transform=''; it.textContent=o;
+    void box.offsetWidth;
+    if(it.scrollWidth<=box.clientWidth+2){ it.style.animation=''; return; }   /* 放得下：不滚 */
+    it.textContent=o+'\u00A0\u00A0\u00A0\u00A0\u00A0'+o;
+    var half=Math.round(it.scrollWidth/2);
+    it.style.setProperty('--roll',(-half)+'px');
+    box.classList.add('roll');
+    it.style.animation='';
+  }
+  window.__tsgNameFit=tsgNameFit;
+  window.addEventListener('resize',function(){ clearTimeout(_nmT); _nmT=setTimeout(tsgNameFit,160); });
+  tsgNameFit();
+  try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(tsgNameFit,60); }); }catch(e){}
+  setTimeout(tsgNameFit,600);
   var PX=3, W=0, H=0, G=0;
   var reduce=false; try{ reduce=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
   var C={}, K='cp_run_best', best=0;
