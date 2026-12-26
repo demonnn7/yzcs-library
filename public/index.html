@@ -2,8 +2,8 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<!--BUILD:20261226f-->
-<meta name="site-build" content="20261226f">
+<!--BUILD:20261226h-->
+<meta name="site-build" content="20261226h">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>宇子丞说 · 档案</title>
 <script>try{var t=localStorage.getItem('cp_theme');if(t)document.documentElement.setAttribute('data-theme',t);
@@ -387,6 +387,62 @@ body.mo-lock img,body.mo-lock picture,body.mo-lock video{
 .post:hover .pgo{color:var(--ink)}
 
 /* ================= 物料 ================= */
+@media(max-width:560px){ .feedmeta{flex-wrap:wrap;gap:8px} .feedmeta>span:first-child{flex:1 1 100%} }
+.macrumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.macrumbs i{color:var(--ink3);font-style:normal;font-size:11px;line-height:1}
+.macrumb{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;cursor:pointer;font:inherit;
+  font-size:11.5px;color:var(--ink2);background:var(--card);border:var(--lb2) solid var(--line);
+  box-shadow:2px 2px 0 var(--line);border-radius:0;transition:.14s}
+.macrumb:hover{color:var(--ink);background:var(--card2)}
+.macrumb:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--line)}
+.macrumb.on{background:var(--a);color:#fff;border-color:var(--line)}
+/* —— 文件夹：一张黄色文件夹，里面夹着两张叠着的物料预览 —— */
+.mafold{background:transparent!important;border:none!important;box-shadow:none!important;
+  padding:0!important;overflow:visible!important;justify-content:flex-start}
+.mafold .foldart{position:relative;flex:0 0 auto;width:100%;aspect-ratio:7/5;margin:12px 0 0;
+  filter:drop-shadow(0 3px 0 rgba(0,0,0,.10))}
+/* 文件夹后片 */
+.mafold .foldart::before{content:'';position:absolute;left:5%;right:5%;top:15%;bottom:1%;
+  background:linear-gradient(168deg,#FBDE9C,#EDBE62);border-radius:10px 10px 8px 8px;
+  box-shadow:inset 0 0 0 1px rgba(72,44,6,.16)}
+/* 左上那个小耳朵 */
+.mafold .foldart::after{content:'';position:absolute;left:9%;top:7%;width:28%;height:9%;
+  background:linear-gradient(#FBDE9C,#F3CE7C);border-radius:7px 7px 0 0;
+  box-shadow:inset 0 0 0 1px rgba(72,44,6,.14)}
+/* 夹在里面的两张预览 */
+.mafold .fpics{position:absolute;left:0;right:0;top:0;bottom:0;z-index:1}
+.mafold .fpic{position:absolute;width:46%;aspect-ratio:1/1;display:block;overflow:hidden;
+  background:#FFF9EC;border:2px solid rgba(42,27,8,.44);border-radius:5px;
+  box-shadow:1px 2px 0 rgba(0,0,0,.13)}
+.mafold .fpic.a{left:11%;top:14%;transform:rotate(-7deg)}
+.mafold .fpic.b{left:39%;top:6%;transform:rotate(6deg)}
+.mafold .fpic img{width:100%;height:100%;object-fit:cover;display:block}
+.mafold .fpic.empty{background:repeating-linear-gradient(135deg,#FFF6E2,#FFF6E2 5px,#F5E1B5 5px,#F5E1B5 10px)}
+/* 文件夹正面：压住预览的下半截，看着就是「夹着」 */
+.mafold .foldbody{position:absolute;left:3%;right:3%;top:40%;bottom:1%;z-index:2;
+  background:linear-gradient(#FDE7B4 0%,#F6CE74 20%,#E9B145 100%);border-radius:6px 6px 9px 9px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.65),inset 0 0 0 1px rgba(72,44,6,.16)}
+.mafold .mafold-nm{flex:0 0 auto;text-align:center;padding:9px 4px 10px;display:flex;flex-direction:column;gap:2px}
+.mafold .mafold-nm b{font-family:var(--serif);font-size:12px;font-weight:600;color:var(--ink);
+  display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.mafold .mafold-nm span{font-size:10.5px;color:var(--ink3)}
+.mafold:hover .foldart{filter:drop-shadow(0 5px 0 rgba(0,0,0,.13)) brightness(1.03)}
+.mafold .edx,.mafold .delx{top:0;width:22px;height:22px;font-size:11px;background:var(--card);opacity:.9}
+.mafold .edx{right:28px}
+@media(max-width:560px){
+  .mafold .foldart{margin-top:10px}
+  .mafold .mafold-nm{padding:8px 2px 9px}
+  .mafold .mafold-nm b{font-size:11.5px}
+  .mafold .fpic.a{left:15%}
+  .mafold .fpic.b{left:43%}
+}
+}
+.mo-fold{display:inline-block;padding:0 5px;margin-right:4px;font-size:10px;color:#2A1F0B;
+  background:var(--y);border:2px solid var(--line);vertical-align:1px}
+@media(max-width:560px){
+  .macrumbs{gap:5px}
+  .macrumb{font-size:11px;padding:2px 8px}
+}
 .magrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:stretch}
 .macard{display:block;position:relative;border-radius:14px;overflow:hidden;background:var(--card);
   border:1px solid var(--line);transition:.24s var(--ease);cursor:pointer;text-decoration:none;color:inherit;
@@ -1731,7 +1787,8 @@ label.fl.emj,span.fl.emj{font-size:15px;line-height:1.3}
       <div class="frow"><span class="flabel">年份</span><div class="years" id="maYears"></div></div>
     </section>
 
-    <div class="feedmeta"><span id="maCount">共 0 件</span><span><button class="btn btn-g btn-sm" id="maOrder" type="button" hidden>⇅ 调整顺序</button></span></div>
+    <div id="maCrumbs" class="macrumbs" hidden></div>
+    <div class="feedmeta"><span id="maCount">共 0 件</span><span><button class="btn btn-g btn-sm" id="maNewFolder" type="button" hidden>＋ 新建文件夹</button><button class="btn btn-g btn-sm" id="maOrder" type="button" hidden>⇅ 调整顺序</button></span></div>
     <div id="maBody"></div>
   </div>
 </section>
@@ -2064,7 +2121,7 @@ var S = {
   cfg:{ mode:'local', url:'', key:'', ep:'', nameA:'王安宇', nameB:'范丞丞', sub:'' },
   tl:{ q:'', from:'', to:'', sort:'desc', year:'', openId:'' },
   po:{ q:'', plat:{}, tag:{}, st:{}, end:{}, car:{}, ch:{}, author:'', pg:1 },
-  ma:{ kind:'', year:'', q:'', who:'omni' },
+  ma:{ kind:'', year:'', q:'', who:'omni', path:[] },
   talk:{ q:'', list:null, cmts:null, open:{}, view:'', busy:false, err:'' },
   me:null,
   data:{ events:null, posts:null, mats:null },
@@ -2202,6 +2259,16 @@ function dateWithRange(d,tags){
 function tagsWithPrec(v,date){
   var t=tagsNoPrec(v), p=precTagOf(date); if(p) t.push(p); return t;
 }
+/* 物料馆文件夹：folder 标记 + parent:<id> 记在 tags 里，表结构不用改 */
+function matMetaTag(t){ return /^(folder$|parent:)/.test(String(t)); }
+function matIsFolder(m){ return !!(m && (m.folder===true || m.folder==='1' || m.folder==='true')); }
+function matParent(m){ return (m && m.parent)? String(m.parent) : ''; }
+function tagsWithFolder(v,folder,parent){
+  var t=arrJS(v).filter(function(x){ return !matMetaTag(x); });
+  if(folder) t.push('folder');
+  if(parent) t.push('parent:'+parent);
+  return t;
+}
 function dateWithPrec(d,tags){
   if(!d) return '';
   var s=String(d).slice(0,10), pre='';
@@ -2233,13 +2300,17 @@ var MAP={
   },
   mats:{
     table:TABLES.mats, order:'created_at',
-    row:function(r){ var tg=arrJS(r.tags); return { id:r.id, created_at:r.created_at||'', kind:matKind(r.kind), title:r.title||'',
+    row:function(r){ var tg=arrJS(r.tags), par='';
+      tg.forEach(function(t){ var m=/^parent:(.+)$/.exec(String(t)); if(m) par=String(m[1]).trim(); });
+      return { id:r.id, created_at:r.created_at||'', kind:matKind(r.kind), title:r.title||'',
       date:dateWithRange(r.material_date,tg), source:r.source||'', url:r.url||'', cover:r.cover||'',
-      images:arrJS(r.images), tags:tagsNoPrec(tg), keywords:r.keywords||'',
+      images:arrJS(r.images),
+      tags:tagsNoPrec(tg).filter(function(t){ return !matMetaTag(t); }),
+      folder:(tg.indexOf('folder')>=0), parent:par, keywords:r.keywords||'',
       perspectives:(arrJS(r.perspectives).length)?arrJS(r.perspectives):PV_ALL }; },
     toRow:function(e){ return { id:e.id, kind:e.kind, title:e.title||'',
       material_date:dbDate(e.date), source:e.source||'', url:e.url||'', cover:e.cover||'',
-      images:arrJS(e.images), tags:tagsWithPrecRange(e.tags,e.date), keywords:e.keywords||'',
+      images:arrJS(e.images), tags:tagsWithFolder(tagsWithPrecRange(e.tags,e.date),matIsFolder(e),matParent(e)), keywords:e.keywords||'',
       perspectives:(arrJS(e.perspectives).length)?arrJS(e.perspectives):PV_ALL }; }
   }
 };
@@ -3013,6 +3084,24 @@ function matPV(m){
 var K_MATORD='cp_mats_order';
 function matOrderArr(){ try{ var a=JSON.parse(localStorage.getItem(K_MATORD)||'null'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
 function matOrderSave(a){ try{ localStorage.setItem(K_MATORD,JSON.stringify(a)); }catch(e){} metaPush('mats_order',a); }
+/* 物料馆分文件夹后，排序弹窗只调「当前这一层」：合并进全局序列，别把别的层冲掉 */
+function matOrderSaveLayer(a){
+  try{
+    var cur=(a||[]).map(String), prev=(matOrderArr()||[]).map(String);
+    var set={}; cur.forEach(function(id){ set[id]=1; });
+    var base=prev.filter(function(id){ return !set[id]; });
+    var first=-1;
+    prev.forEach(function(id,k){ if(first<0 && set[id]) first=k; });
+    var out;
+    if(first<0){ out=base.concat(cur); }
+    else{
+      var before=prev.slice(0,first).filter(function(id){ return !set[id]; }).length;
+      out=base.slice(0,before).concat(cur, base.slice(before));
+    }
+    localStorage.setItem(K_MATORD,JSON.stringify(out));
+    metaPush('mats_order',out);
+  }catch(e){}
+}
 function matDateKey(m){
   var mm=/^(\d{4})(?:[-/.](\d{1,2}))?(?:[-/.](\d{1,2}))?/.exec(String((m&&m.date)||'').trim());
   if(!mm) return null;
@@ -3117,9 +3206,9 @@ function matOrderPull(force){
     return true;
   }).catch(function(){ return false; });
 }
-function filteredMats(){
-  var t=S.ma;
-  return matSorted((S.data.mats||[]).filter(function(e){
+function filteredMats(scope){
+  var t=S.ma, src=scope||(S.data.mats||[]);
+  return matSorted(src.filter(function(e){
     if((t.who==='a'||t.who==='b') && matPV(e).indexOf(t.who)<0) return false;
     if(t.kind && e.kind!==t.kind) return false;
     if(t.year && yearOf(e.date)!==t.year) return false;
@@ -4363,6 +4452,7 @@ function renderMats(){
   try{ matOrderPull(); }catch(e){}
   try{ evOrderPull(); }catch(e){}
   var moBtn=$('#maOrder'); if(moBtn) moBtn.hidden=!meIsAdmin();
+  var nf=$('#maNewFolder'); if(nf) nf.hidden=!meIsAdmin();
   var all=S.data.mats||[];
   /* 把脏数据洗干净：数组统一成数组、类型统一成三类之一，避免一条坏数据把整页渲染打断 */
   all.forEach(function(m){
@@ -4371,16 +4461,46 @@ function renderMats(){
     m.kind=matKind(m.kind);
     m.url=String(m.url||'').trim();
   });
+
+  /* 当前所在的文件夹：路径里那些还在、而且仍然是文件夹的才留着
+     （数据还没加载完时先别动路径，否则刷新回来会被清空） */
+  var path=(S.ma.path||[]);
+  if(all.length){
+    path=path.filter(function(n){
+      return all.some(function(m){ return String(m.id)===String(n.id) && matIsFolder(m); });
+    });
+  }
+  S.ma.path=path;
+  var pid=path.length? String(path[path.length-1].id) : '';
+  var here=all.filter(function(m){ return matParent(m)===pid; });
+  var folders=here.filter(matIsFolder);
+  var goods=here.filter(function(m){ return !matIsFolder(m); });
+
+  /* 面包屑：全部 › 文件夹 › 子文件夹 */
+  var cb=$('#maCrumbs');
+  if(cb){
+    if(!path.length){ cb.hidden=true; cb.innerHTML=''; }
+    else{
+      cb.hidden=false;
+      var cr='<button type="button" class="macrumb" data-foldgo="">全部</button>';
+      path.forEach(function(n,i){
+        var f=all.filter(function(m){ return String(m.id)===String(n.id); })[0]||{};
+        cr+='<i>›</i><button type="button" class="macrumb'+(i===path.length-1?' on':'')+'" data-foldgo="'+esc(String(n.id))+'">'+esc(f.title||'文件夹')+'</button>';
+      });
+      cb.innerHTML=cr;
+    }
+  }
+
   $$('#maKind button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-kind')===S.ma.kind); });
   $$('#maWho .ptab').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-who')===S.ma.who); });
   $$('#maWho .ptab').forEach(function(b){
     var wn=b.getAttribute('data-who');
-    var n=(wn==='omni')?all.length:all.filter(function(m){ return matPV(m).indexOf(wn)>=0; }).length;
+    var n=(wn==='omni')?goods.length:goods.filter(function(m){ return matPV(m).indexOf(wn)>=0; }).length;
     b.setAttribute('data-n',n);
   });
 
   var ym={};
-  all.forEach(function(m){
+  goods.forEach(function(m){
     if((S.ma.who==='a'||S.ma.who==='b') && matPV(m).indexOf(S.ma.who)<0) return;
     if(S.ma.kind && m.kind!==S.ma.kind) return;
     if(m.date){ var y=yearOf(m.date); ym[y]=(ym[y]||0)+1; }
@@ -4389,16 +4509,38 @@ function renderMats(){
   $('#maYears').innerHTML = years.length ? years.map(function(y){
     return '<button class="ybtn'+(S.ma.year===y?' on':'')+'" data-mayear="'+y+'"><span>'+y+'</span><span class="c">'+ym[y]+'</span></button>';
   }).join('') : '<span class="hint" style="align-self:center">暂无年份</span>';
-  var list=filteredMats();
-  $('#maCount').textContent='共 '+list.length+' 件';
+
+  var list=filteredMats(goods);
+  $('#maCount').textContent='共 '+list.length+' 件'+(folders.length?(' · '+folders.length+' 个文件夹'):'');
   var body=$('#maBody');
-  if(!list.length){
-    body.innerHTML=emptyBox('还没有物料','把图片、视频或有用链接放进来','新增物料','mats');
+  if(!folders.length && !list.length){
+    body.innerHTML = pid
+      ? emptyBox('这个文件夹还是空的','可以放物料进来，也可以再建一个子文件夹','新增物料','mats')
+      : emptyBox('还没有物料','把图片、视频或有用链接放进来','新增物料','mats');
     return;
   }
-  /* 不分「图片墙 / 视频卡 / 链接行」三块了：每份物料就是一张卡，有没有封面都占同样的格子 */
+  /* 不分「图片墙 / 视频卡 / 链接行」三块了：每份物料就是一张卡，有没有封面都占同样的格子。
+     文件夹一律排在物料前面。 */
+  var seq=matSorted(folders).concat(list);
   var h='<div class="magrid">';
-  list.forEach(function(m){
+  seq.forEach(function(m){
+    if(matIsFolder(m)){
+      var fid=esc(m.id), cnt=all.filter(function(x){ return matParent(x)===String(m.id); }).length;
+      var fops=meIsAdmin()
+        ? '<button class="edx" type="button" data-editink="mats:'+fid+'" title="给文件夹改名">✎</button>'+
+          '<button class="delx" type="button" data-delink="mats:'+fid+'" title="删除这个文件夹">×</button>'
+        : '';
+      var pv=matFolderPics(m.id,2);
+      var shot=function(src){ return src? '<img src="'+esc(src)+'" alt="" loading="lazy" onerror="this.parentNode.classList.add(\'empty\');this.remove()">' : ''; };
+      h+='<div class="macard mafold" data-foldopen="'+fid+'" role="button" tabindex="0">'+fops+
+        '<div class="foldart">'+
+          '<i class="fpic a'+(pv[0]?'':' empty')+'">'+shot(pv[0])+'</i>'+
+          '<i class="fpic b'+(pv[1]?'':' empty')+'">'+shot(pv[1])+'</i>'+
+          '<span class="foldbody"></span>'+
+        '</div>'+
+        '<div class="mafold-nm"><b class="mtitle">'+esc(m.title||'未命名文件夹')+'</b><span>'+cnt+' 项</span></div></div>';
+      return;
+    }
     var imgs=arrJS(m.images).filter(Boolean);
     var first=imgs[0]||'';
     var isFile=/\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.url||'');
@@ -4410,8 +4552,6 @@ function renderMats(){
       ? '<button class="edx" type="button" data-editink="mats:'+esc(m.id)+'" title="修改这份">✎</button>'+
         '<button class="delx" type="button" data-delink="mats:'+esc(m.id)+'" title="删除这份">×</button>'
       : '';
-    /* 链接入口放在标题上：标题带虚下划线 + ↗，点标题直接开原帖；
-       图片区就干干净净只负责看大图（纯链接卡的整张卡本身就是 <a>，标题不再套链接） */
     var box='<div class="mabox">'+ops+'<span class="mabadge">'+tag+'</span>'+
       (cover
         ? '<img src="'+esc(cover)+'" alt="'+esc(m.title||'物料')+'" loading="lazy">'
@@ -4422,12 +4562,11 @@ function renderMats(){
     var title=(link&&cover)
       ? '<a class="mtitle" href="'+esc(link)+'" target="_blank" rel="noopener" data-matlink="1" title="打开链接：'+esc(link)+'">'+ttl+'<i>↗</i></a>'
       : (link
-          ? '<b class="mtitle tlink">'+ttl+'<i>↗</i></b>'      /* 整卡是链接，标题只做视觉提示 */
+          ? '<b class="mtitle tlink">'+ttl+'<i>↗</i></b>'
           : '<b class="mtitle">'+ttl+'</b>');
     var cap='<div class="mabody">'+title+'<span>'+
       esc(m.source||'')+(m.date?(m.source?' · ':'')+esc(shortDate(m.date)):'')+'</span></div>';
     if(cover){
-      /* 有图：点开灯箱，多图在灯箱里左右翻 */
       h+='<div class="macard" data-matopen="'+esc(m.id)+'" role="button" tabindex="0">'+box+cap+'</div>';
     }else if(link){
       h+='<a class="macard" href="'+esc(link)+'" target="_blank" rel="noopener">'+box+cap+'</a>';
@@ -4439,6 +4578,110 @@ function renderMats(){
   body.innerHTML=h;
 }
 
+/* —— 物料馆文件夹 —— */
+function matEnter(id){
+  var f=(S.data.mats||[]).filter(function(m){ return String(m.id)===String(id); })[0];
+  if(!f||!matIsFolder(f)){ renderMats(); return; }
+  S.ma.path=(S.ma.path||[]).concat([{ id:String(f.id), title:f.title||'文件夹' }]);
+  S.ma.q=''; var q=$('#maQ'); if(q) q.value='';
+  renderMats();
+  try{ window.scrollTo({ top:0, behavior:'smooth' }); }catch(e){ window.scrollTo(0,0); }
+}
+function matGo(id){
+  if(!id){ S.ma.path=[]; }
+  else{
+    var p=(S.ma.path||[]), hit=-1;
+    p.forEach(function(n,k){ if(String(n.id)===String(id)) hit=k; });
+    if(hit>=0) S.ma.path=p.slice(0,hit+1);
+  }
+  renderMats();
+}
+/* 文件夹封面：取它里面（含子文件夹）最靠前的两张物料图 */
+function matPic(m){
+  if(!m) return '';
+  var c=String(m.cover||'').trim();
+  if(c) return lowPicUrl(c)||c;
+  var imgs=arrJS(m.images).filter(Boolean);
+  if(imgs.length) return lowPicUrl(imgs[0])||imgs[0];
+  return '';
+}
+function matFolderPics(id,limit){
+  limit=limit||2;
+  var all=S.data.mats||[], out=[], seen={};
+  (function walk(pid,depth){
+    if(depth>5||out.length>=limit) return;
+    var layer=all.filter(function(m){ return matParent(m)===String(pid); });
+    matSorted(layer.filter(function(m){ return !matIsFolder(m); })).forEach(function(m){
+      if(out.length>=limit) return;
+      var src=matPic(m);
+      if(src && !seen[src]){ seen[src]=1; out.push(src); }
+    });
+    matSorted(layer.filter(matIsFolder)).forEach(function(f){
+      if(out.length>=limit) return;
+      walk(f.id, depth+1);
+    });
+  })(id,0);
+  return out;
+}
+/* 「所在位置」下拉：根目录 + 所有文件夹（按层级缩进），可排除自己和自己下面那一串 */
+function matParentOptions(cur, excludeId){
+  var ex={};
+  if(excludeId){ matTreeIds(excludeId).forEach(function(x){ ex[x]=1; }); }
+  var folders=(S.data.mats||[]).filter(matIsFolder).filter(function(f){ return !ex[String(f.id)]; });
+  var out=[];
+  (function walk(pid,depth){
+    if(depth>8) return;
+    folders.forEach(function(f){
+      if(matParent(f)!==pid) return;
+      out.push({ id:String(f.id), name:f.title||'文件夹', depth:depth });
+      walk(String(f.id), depth+1);
+    });
+  })('',0);
+  var h='<option value=""'+(String(cur||'')===''?' selected':'')+'>物料馆（根目录）</option>';
+  out.forEach(function(n){
+    h+='<option value="'+esc(n.id)+'"'+(String(cur||'')===n.id?' selected':'')+'>'+
+       new Array(n.depth+1).join('\u3000')+(n.depth?'└ ':'')+esc(n.name)+'</option>';
+  });
+  return h;
+}
+function matTreeIds(id){
+  var all=S.data.mats||[], out=[String(id)];
+  for(var i=0;i<out.length;i++){
+    (function(pid){
+      all.forEach(function(m){ if(matParent(m)===pid && out.indexOf(String(m.id))<0) out.push(String(m.id)); });
+    })(out[i]);
+  }
+  return out;
+}
+function deleteFolder(id){
+  var ids=matTreeIds(id), inner=ids.length-1;
+  if(!confirm('删除这个文件夹？'+(inner?('里面的 '+inner+' 项内容也会一起删掉，'):'')+'删了不可恢复。')) return;
+  var seq=Promise.resolve();
+  ids.forEach(function(x){ seq=seq.then(function(){ return deleteItem('mats',x); }); });
+  seq.then(function(){
+    toast('已删除');
+    S.ma.path=(S.ma.path||[]).filter(function(p){ return ids.indexOf(String(p.id))<0; });
+    renderMats();
+  }).catch(function(err){ toast('删除失败：'+err.message); });
+}
+function openFolderSheet(id){
+  if(!meIsAdmin()){ toast('只有站长能建文件夹'); return; }
+  var cur=id? (S.data.mats||[]).filter(function(m){ return String(m.id)===String(id); })[0] : null;
+  S.folderEdit=cur? String(cur.id) : '';
+  $('#mMeta').innerHTML='<span class="edate">物料馆</span>';
+  $('#mTitle').textContent=cur? '给文件夹改名' : '新建文件夹';
+  var pthNow=S.ma.path||[];
+  var pidNow=cur? matParent(cur) : (pthNow.length? String(pthNow[pthNow.length-1].id) : '');
+  $('#mBody').innerHTML='<div class="form">'+
+    '<div><label class="fl">文件夹名称</label>'+
+      '<input class="inp" id="fFolderName" maxlength="40" placeholder="例如：糖点合集" value="'+esc(cur?cur.title:'')+'"></div>'+
+    '<div><label class="fl">所在位置</label><select class="sel" id="fFolderParent">'+
+      matParentOptions(pidNow, cur?String(cur.id):'')+
+    '</select></div></div>';
+  $('#mFoot').innerHTML='<button class="btn btn-g" data-act="close">取消</button><button class="btn btn-acc" data-act="savefolder">保存</button>';
+  openModal();
+  setTimeout(function(){ var el=$('#fFolderName'); if(el){ try{ el.focus(); el.select(); }catch(e){} } },80);
+}
 /* 站长调整物料顺序：一张只有标题的表，上下挪就行。
    具体到日的那几条始终按日期排（表里标「按日期固定」），只到月/年或无日期的可以随意放。 */
 var ORD={kind:'',noun:'物料',label:'物料馆',items:[],order:[],sorted:null,save:null,repaint:null};
@@ -4449,7 +4692,10 @@ function openOrderSheet(kind){
       items:(S.data.events||[]), sorted:evSorted, save:evOrderSave, noun:'事件', label:'时间线',
       repaint:function(){ try{ renderTimeline(); }catch(e){} }
     } : {
-      items:(S.data.mats||[]), sorted:matSorted, save:matOrderSave, noun:'物料', label:'物料馆',
+      items:(function(){
+        var all=S.data.mats||[], pth=S.ma.path||[], pid=pth.length? String(pth[pth.length-1].id) : '';
+        return all.filter(function(m){ return matParent(m)===pid; });
+      })(), sorted:matSorted, save:matOrderSaveLayer, noun:'物料', label:'物料馆',
       repaint:function(){ try{ if(S.view==='materials') renderMats(); }catch(e){} }
     };
   if(!meIsAdmin()){ toast('只有站长能调整'+cfg.label+'顺序'); return; }   /* 按钮已对非管理员隐藏，这里再兜一层 */
@@ -4457,6 +4703,11 @@ function openOrderSheet(kind){
   ORD={kind:kind, noun:cfg.noun, label:cfg.label, items:cfg.items.slice(),
        sorted:cfg.sorted, save:cfg.save, repaint:cfg.repaint};
   ORD.order=cfg.sorted(ORD.items).map(function(m){ return String(m.id); });
+  /* 文件夹永远排在最前面 */
+  if(kind==='mats'){
+    var ff={}; ORD.items.forEach(function(m){ if(matIsFolder(m)) ff[String(m.id)]=1; });
+    ORD.order=ORD.order.filter(function(id){ return ff[id]; }).concat(ORD.order.filter(function(id){ return !ff[id]; }));
+  }
   $('#mMeta').innerHTML='<span class="edate">'+cfg.label+'</span>';
   $('#mTitle').textContent='调整顺序';
   $('#mFoot').innerHTML='<button class="btn btn-g" data-act="close">关闭</button>';
@@ -4623,7 +4874,7 @@ function moPaint(){
     return '<tr data-moid="'+esc(String(id))+'"'+
       ' style="cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">'+
       '<td style="'+dim+';width:32px">'+(i+1)+'</td>'+
-      '<td style="'+th+'">'+esc(m.title||'未命名')+'</td>'+
+      '<td style="'+th+'">'+(matIsFolder(m)?'<span class="mo-fold">文件夹</span> ':'')+esc(m.title||'未命名')+'</td>'+
       '<td style="'+dim+';white-space:nowrap">'+esc(m.date?shortDate(m.date):'—')+'</td>'+
       '<td style="'+th+';text-align:right;white-space:nowrap">'+
         '<button type="button" class="btn btn-g btn-sm" data-moup="'+i+'"'+(i?'':' disabled')+'>↑</button> '+
@@ -4848,16 +5099,35 @@ function bindDatePickers(){
     if(!meIsAdmin()){ toast('只有管理员能删除'); return; }
     var raw=d.getAttribute('data-delink'), i=raw.indexOf(':');
     var kind=raw.slice(0,i), id=raw.slice(i+1);
+    if(kind==='mats'){
+      var mit=(S.data.mats||[]).filter(function(x){ return String(x.id)===String(id); })[0];
+      if(mit&&matIsFolder(mit)){ deleteFolder(id); return; }
+    }
     if(!confirm('确定删除这条？删除后不可恢复。')) return;
     Promise.resolve(deleteItem(kind,id)).then(function(){ toast('已删除'); })
       .catch(function(err){ toast('删除失败：'+err.message); });
+  },true);
+  document.addEventListener('click',function(e){
+    var fo=e.target.closest('[data-foldopen]'); if(!fo) return;
+    e.preventDefault(); e.stopPropagation();
+    matEnter(fo.getAttribute('data-foldopen'));
+  },true);
+  document.addEventListener('click',function(e){
+    var go=e.target.closest('[data-foldgo]'); if(!go) return;
+    e.preventDefault(); e.stopPropagation();
+    matGo(go.getAttribute('data-foldgo'));
   },true);
   document.addEventListener('click',function(e){
     var b=e.target.closest('[data-editink]'); if(!b) return;
     e.preventDefault(); e.stopPropagation();
     if(!meIsAdmin()){ toast('只有管理员能修改'); return; }
     var raw=b.getAttribute('data-editink'), i=raw.indexOf(':');
-    openEdit(raw.slice(0,i), raw.slice(i+1));
+    var kind=raw.slice(0,i), id=raw.slice(i+1);
+    if(kind==='mats'){
+      var it=(S.data.mats||[]).filter(function(x){ return String(x.id)===String(id); })[0];
+      if(it&&matIsFolder(it)){ openFolderSheet(id); return; }
+    }
+    openEdit(kind,id);
   },true);
 }
 function openEdit(kind,id){
@@ -4934,6 +5204,9 @@ function openEdit(kind,id){
           MAT_LIST.map(function(x){ return '<option value="'+x+'"'+(item&&item.kind===x?' selected':'')+'>'+x+'</option>'; }).join('')+
         '</select></div>'+
         '<div><label class="fl">日期（可选）</label>'+dateRangeField('fDate', item&&item.date?item.date:'')+'</div></div>'+
+      '<div><label class="fl">所在位置</label><select class="sel" id="fParent">'+
+        matParentOptions(item?matParent(item):(function(){ var pth=S.ma.path||[]; return pth.length? String(pth[pth.length-1].id):''; })(),'')+
+      '</select></div>'+
       '<div><label class="fl">标题</label><input class="inp" id="fTitle" placeholder="一句话命名这份物料" value="'+esc(item?item.title:'')+'"></div>'+
       '<div><label class="fl">来源</label><input class="inp" id="fSource" placeholder="站子 / 微博 / B站…" value="'+esc(item?item.source||'':'')+'"></div>'+
       '<div id="grpImages"><label class="fl">图片（可多选，同一组视为一套）</label><div class="thumbs" id="fThumbs"></div>'+
@@ -5156,6 +5429,14 @@ function collectForm(kind){
     id:S.edit.id||uid(), kind:k, title:$('#fTitle').value.trim(), date:dateFieldVal('fDate'),
     source:$('#fSource').value.trim(), url:$('#fUrl').value.trim(),
     cover:(S.draft.cover||''), images:S.draft.images.slice(),
+    folder:false, parent:(function(){
+      var sel=$('#fParent');
+      if(sel) return String(sel.value||'');                /* 表单里可以改它放在哪 */
+      var cur=(S.data.mats||[]).filter(function(x){ return String(x.id)===String(S.edit.id); })[0];
+      if(cur) return matParent(cur);
+      var pth=S.ma.path||[];
+      return pth.length? String(pth[pth.length-1].id) : '';
+    })(),
     tags:[], keywords:keys, perspectives:pv
   }};
 }
@@ -5416,7 +5697,7 @@ function vsSnap(){
     tl:{ q:S.tl.q, from:S.tl.from, to:S.tl.to, sort:S.tl.sort, year:S.tl.year, openId:S.tl.openId },
     po:{ q:S.po.q, plat:S.po.plat, tag:S.po.tag, st:S.po.st, end:S.po.end, car:S.po.car, ch:S.po.ch,
          author:S.po.author, pg:S.po.pg },
-    ma:{ kind:S.ma.kind, year:S.ma.year, q:S.ma.q, who:S.ma.who },
+    ma:{ kind:S.ma.kind, year:S.ma.year, q:S.ma.q, who:S.ma.who, path:(S.ma.path||[]).slice() },
     talk:{ q:S.talk.q, view:S.talk.view }
   };
 }
@@ -5445,6 +5726,7 @@ function vsApply(o){
   }
   if(o.ma){
     S.ma.kind=o.ma.kind||''; S.ma.year=o.ma.year||''; S.ma.q=o.ma.q||''; S.ma.who=o.ma.who||'omni';
+    S.ma.path=(o.ma&&Array.isArray(o.ma.path))?o.ma.path:[];
   }
   if(o.talk){
     S.talk.q=o.talk.q||'';
@@ -5545,6 +5827,7 @@ function bind(){
     var kind=S.view==='posts'?'posts':S.view==='materials'?'mats':'events';
     openEdit(kind,null);
   });
+  if($('#maNewFolder')) $('#maNewFolder').addEventListener('click',function(){ openFolderSheet(''); });
   $('#btnSet').addEventListener('click',openSheet);
   if($('#bgmBar')) $('#bgmBar').addEventListener('pointerdown',function(e){
     if(!BGM.mini) return;
@@ -5804,6 +6087,27 @@ function bind(){
       var k=S.detail.kind, did=S.detail.id;
       Promise.resolve(deleteItem(k,did)).then(function(){ closeModal(); toast('已删除'); })
         .catch(function(err){ toast('删除失败：'+err.message); });
+      return;
+    }
+    if(act==='savefolder'){
+      var nmEl=$('#fFolderName');
+      var nm=nmEl? String(nmEl.value||'').trim() : '';
+      if(!nm){ toast('给文件夹起个名字'); return; }
+      var cur=S.folderEdit? (S.data.mats||[]).filter(function(x){ return String(x.id)===String(S.folderEdit); })[0] : null;
+      var pth=S.ma.path||[];
+      var psel=$('#fFolderParent');
+      var pid=psel? String(psel.value||'') : (cur? matParent(cur) : (pth.length? String(pth[pth.length-1].id) : ''));
+      var dup=(S.data.mats||[]).filter(function(x){
+        return matParent(x)===pid && matIsFolder(x) && String(x.id)!==String(cur?cur.id:'') && String(x.title||'').trim()===nm;
+      })[0];
+      if(dup){ toast('这一层已经有同名文件夹了'); return; }
+      var item=cur
+        ? Object.assign({},cur,{ title:nm, folder:true })
+        : { id:uid(), folder:true, parent:pid, title:nm, kind:'其他物料', date:'', source:'', url:'', cover:'',
+            images:[], tags:[], keywords:'', perspectives:PV_ALL.slice(), created_at:new Date().toISOString() };
+      Promise.resolve(saveItem('mats',item)).then(function(){
+        closeModal(); toast(cur?'已改名':'文件夹已建好'); S.folderEdit='';
+      }).catch(function(err){ toast('保存失败：'+err.message); });
       return;
     }
     if(act==='save'){
@@ -6930,7 +7234,7 @@ function legacyCounts(){
 
 /* ---------- 版本检测：部署了新文件后，已经打开的页面会自动跟进 ---------- */
 var VER={tag:'',timer:0,busy:false};
-var MY_BUILD='20261226f';      /* 与 <head> 里那行 BUILD 注释保持一致，改地址要一起改 */
+var MY_BUILD='20261226h';      /* 与 <head> 里那行 BUILD 注释保持一致，改地址要一起改 */
 function hardReload(){
   try{ location.replace(location.pathname+'?u='+Date.now()+location.hash); }
   catch(e){ location.reload(); }
